@@ -355,7 +355,9 @@ describe("QuoteListCard", () => {
     const share = screen.getByRole("button", { name: "Compartir cotización C-001" });
     expect(share).toHaveClass("h-[var(--control-sm)]", "w-[var(--control-sm)]", "shrink-0", "px-0");
     expect(within(share).getByText("Compartir")).toHaveClass("sr-only");
-    expect(screen.getByRole("button", { name: "Más acciones de cotización C-001" })).not.toHaveClass("border");
+    for (const name of ["Editar", "Imprimir", "Compartir", "Más acciones de"]) {
+      expect(screen.getByRole("button", { name: `${name} cotización C-001` })).toHaveClass("bg-[var(--color-bg-soft)]", "border-transparent");
+    }
   });
 
   it("keeps Share consistently styled on an unshared quote", async () => {

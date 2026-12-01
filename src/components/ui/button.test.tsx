@@ -79,6 +79,16 @@ describe("Button", () => {
     expect(button.className).not.toContain("bg-[var(--color-status-danger)]");
   });
 
+  it("renders card tools as soft gray with a blue outline only on hover", () => {
+    render(<Button variant="tool">Editar</Button>);
+
+    const classes = screen.getByRole("button", { name: "Editar" }).className.split(" ");
+    expect(classes).toContain("bg-[var(--color-bg-soft)]");
+    expect(classes).toContain("border-transparent");
+    expect(classes).toContain("hover:border-[var(--color-amount)]");
+    expect(classes).toContain("disabled:hover:border-transparent");
+  });
+
   it("uses the 40 / 36 / 32 control scale", () => {
     render(
       <>

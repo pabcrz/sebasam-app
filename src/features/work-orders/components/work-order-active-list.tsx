@@ -154,7 +154,7 @@ function ActiveWorkOrderCard({
             quoteNumber={wo.quote.number}
             triggerAriaLabel={`Editar cotización ${wo.quote.number}`}
             triggerSize="sm"
-            triggerVariant="ghost"
+            triggerVariant="tool"
             triggerClassName={toolClassName}
             triggerIconOnly
           />
@@ -162,7 +162,7 @@ function ActiveWorkOrderCard({
         printAction={
           <PrintActionButton
             url={`/admin/quotes/${wo.quote.id}/print?returnTo=/admin/work-orders`}
-            variant="ghost"
+            variant="tool"
             size="sm"
             className={toolClassName}
             title={`Imprimir orden ${wo.number}`}
@@ -176,7 +176,7 @@ function ActiveWorkOrderCard({
           <ShareQuoteButton
             action={shareAction.bind(null, wo.quote.id)}
             quoteNumber={wo.quote.number}
-            variant="ghost"
+            variant="tool"
             className={toolClassName}
             actionLabelClassName="sr-only"
             iconOnly
@@ -189,6 +189,7 @@ function ActiveWorkOrderCard({
             triggerAriaLabel={`Más acciones de orden ${wo.number}`}
             triggerTitle={`Más acciones de orden ${wo.number}`}
             triggerClassName={toolClassName}
+            triggerVariant="tool"
             triggerIconOnly
           >
             <QuoteDuplicateForm action={duplicateQuoteAction} quoteId={wo.quote.id} />

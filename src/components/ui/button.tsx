@@ -6,7 +6,7 @@ import { cva } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { Spinner } from "./spinner";
 
-export type ButtonVariant = "primary" | "tonal" | "secondary" | "outline" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "tonal" | "secondary" | "outline" | "ghost" | "tool" | "danger";
 export type ButtonSize = "default" | "sm" | "lg" | "icon";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -30,6 +30,8 @@ export const buttonVariants = cva(
         outline:
           "border border-[var(--color-border-light)] bg-[var(--color-surface)] text-[var(--color-text-main)] hover:bg-[var(--color-bg-soft)]",
         ghost: "text-[var(--color-text-main)] hover:bg-[var(--color-bg-soft)]",
+        // Icon tools in card footers: the outline shows only on hover, so the state action stays dominant.
+        tool: "border border-transparent bg-[var(--color-bg-soft)] text-[var(--color-text-main)] hover:border-[var(--color-amount)] disabled:hover:border-transparent",
         danger:
           "border border-[var(--color-status-danger-border)] bg-transparent text-[var(--color-status-danger-fg)] hover:bg-[var(--color-status-danger-bg)]",
       } satisfies Record<ButtonVariant, string>,

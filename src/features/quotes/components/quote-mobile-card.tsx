@@ -143,7 +143,7 @@ export function QuoteListCard({
 
   const renderAction = (
     action: QuoteActionId,
-    variant: "primary" | "secondary" | "outline" | "tonal" | "danger" = "outline",
+    variant: "primary" | "secondary" | "outline" | "tonal" | "tool" | "danger" = "outline",
     presentation: "default" | "tile" | "state" | "footer" = "default",
   ) => {
     // The side panel footer keeps one button height whatever the action is; cards use the compact size.
@@ -316,9 +316,9 @@ export function QuoteListCard({
             {paymentDueDate ? <EntityCardDataRow label="Vencimiento pago" value={formatDate(paymentDueDate)} /> : null}
           </div>
         }
-        editAction={toolActions.includes("edit") ? renderAction("edit", "outline", "tile") : null}
-        printAction={toolActions.includes("print") ? renderAction("print", "outline", "tile") : null}
-        shareAction={toolActions.includes("share") ? renderAction("share", "outline", "tile") : null}
+        editAction={toolActions.includes("edit") ? renderAction("edit", "tool", "tile") : null}
+        printAction={toolActions.includes("print") ? renderAction("print", "tool", "tile") : null}
+        shareAction={toolActions.includes("share") ? renderAction("share", "tool", "tile") : null}
         overflowAction={
           <div data-testid="quote-overflow-action" className="shrink-0">
             <QuoteActionsMenu
