@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { assertCommercialQuote } from "@/features/quotes/lib/commercial-validation";
 import { getEffectiveSettlementTotals } from "@/features/settlement-agreements/domain";
 import { getPayableNoteReadModel } from "@/features/payable-notes/domain";
+import { INVOICE_MISMATCH_MESSAGE, isInvoiceOfNote } from "@/features/invoices/invoice-link";
 
 const CASH_PAYMENT_QUOTE_STATUSES: QuoteStatus[] = [QuoteStatus.APPROVED];
 
@@ -29,6 +30,8 @@ export type RecordPaymentInput = {
   quoteId?: string;
   workOrderId?: string;
   paymentRequestId?: string;
+  /** Invoice of the note this payment is meant for; empty means "the oldest one". */
+  invoiceId?: string;
   actorId?: string;
 };
 
@@ -532,6 +535,11 @@ export async function recordPayment(input: RecordPaymentInput): Promise<Recorded
         }
       }
 
+      const invoiceId = input.invoiceId || undefined;
+      if (invoiceId && (!targetPayableNote || !(await isInvoiceOfNote(tx, invoiceId, targetPayableNote.id)))) {
+        throw new PaymentOperationError(INVOICE_MISMATCH_MESSAGE);
+      }
+
       // 1. Record immutable Payment capture
       const payment = await tx.payment.create({
         data: {
@@ -540,6 +548,7 @@ export async function recordPayment(input: RecordPaymentInput): Promise<Recorded
           quoteId: quoteId ?? null,
           payableNoteId: targetPayableNote?.id ?? null,
           paymentRequestId: input.paymentRequestId ?? null,
+          ...(invoiceId ? { invoiceId } : {}),
           method: input.method ?? PaymentMethod.CASH,
           amountCents: input.amountCents,
           status: PaymentStatus.PAID,
@@ -1055,6 +1064,7 @@ export async function correctPayment(input: CorrectPaymentInput): Promise<Correc
           quoteId: original.quoteId,
           payableNoteId: original.payableNoteId,
           paymentRequestId: original.paymentRequestId,
+          ...(original.invoiceId ? { invoiceId: original.invoiceId } : {}),
           method: input.method,
           amountCents: input.amountCents,
           status: PaymentStatus.PAID,

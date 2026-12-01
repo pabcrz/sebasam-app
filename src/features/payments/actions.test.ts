@@ -3,11 +3,13 @@ import { requireAdmin } from "@/lib/auth/session";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { correctPayment, recordCashPayment, reversePaymentCapture } from "./domain";
-import { correctPaymentAction, recordPaymentAction, reversePaymentCaptureAction } from "./actions";
+import { recordPayableNotePayment } from "@/features/payable-notes/domain";
+import { correctPaymentAction, recordPayableNotePaymentAction, recordPaymentAction, reversePaymentCaptureAction } from "./actions";
 
 vi.mock("@/lib/auth/session", () => ({ requireAdmin: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: { workOrder: { findUnique: vi.fn() }, payableNote: { findFirst: vi.fn() } } }));
+vi.mock("@/features/payable-notes/domain", () => ({ recordPayableNotePayment: vi.fn() }));
 vi.mock("./domain", async () => ({
   ...(await vi.importActual<typeof import("./domain")>("./domain")),
   correctPayment: vi.fn(),
@@ -166,5 +168,30 @@ describe("correctPaymentAction", () => {
 
     await expect(correctPaymentAction("pay-1", "100.00", "CASH", "Reason", "op-1")).rejects.toThrow("Unauthorized");
     expect(correctPayment).not.toHaveBeenCalled();
+  });
+});
+
+describe("payments for a chosen invoice", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (requireAdmin as ReturnType<typeof vi.fn>).mockResolvedValue({ profile: { id: "admin-1" } });
+    (prisma.workOrder.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({ quoteId: "quote-1", status: "COMPLETED" });
+    (recordCashPayment as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "payment-1" });
+    (recordPayableNotePayment as ReturnType<typeof vi.fn>).mockResolvedValue({ payment: { id: "payment-1" }, note: { paidCents: 0, remainingCents: 0 } });
+  });
+
+  it("passes the chosen invoice to the domain", async () => {
+    await recordPaymentAction("work-order-1", "10.00", "op-1", "CASH", "inv-1");
+    expect(recordCashPayment).toHaveBeenCalledWith(expect.objectContaining({ invoiceId: "inv-1" }));
+  });
+
+  it("leaves the invoice out when none is chosen", async () => {
+    await recordPaymentAction("work-order-1", "10.00", "op-1", "CASH", "");
+    expect(recordCashPayment).toHaveBeenCalledWith(expect.not.objectContaining({ invoiceId: expect.anything() }));
+  });
+
+  it("passes the chosen invoice for a note without work order", async () => {
+    await recordPayableNotePaymentAction("note-1", "10.00", "op-2", "CASH", "inv-1");
+    expect(recordPayableNotePayment).toHaveBeenCalledWith(expect.objectContaining({ invoiceId: "inv-1" }));
   });
 });
