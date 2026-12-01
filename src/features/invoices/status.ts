@@ -70,9 +70,9 @@ export function allocateNotePayments(
   return new Map(
     active.map((invoice) => {
       const coveredCents = covered.get(invoice.id) ?? 0;
-      const status: InvoiceStatus =
-        coveredCents >= invoice.linkCents ? "PAID" : coveredCents > 0 ? "PARTIAL" : "PENDING";
-      return [invoice.id, { coveredCents, pendingCents: invoice.linkCents - coveredCents, status }];
+      const settled = coveredCents > 0 && invoice.linkCents - coveredCents <= INVOICE_TOLERANCE_CENTS;
+      const status: InvoiceStatus = settled ? "PAID" : coveredCents > 0 ? "PARTIAL" : "PENDING";
+      return [invoice.id, { coveredCents, pendingCents: settled ? 0 : invoice.linkCents - coveredCents, status }];
     }),
   );
 }

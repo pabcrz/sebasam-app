@@ -82,6 +82,24 @@ describe("allocateNotePayments", () => {
     expect(result.get("A10")?.status).toBe("PENDING");
   });
 
+  it("counts an invoice as paid when only the tolerance is missing and leaves nothing pending", () => {
+    const cents = [invoice("A1", 1, { linkCents: 400001 }), invoice("A2", 2, { linkCents: 400001 }), invoice("A3", 3, { linkCents: 400001 })];
+    const result = allocateNotePayments(cents, [{ amountCents: 1200000, invoiceId: null }]);
+    expect(statuses(result)).toEqual(["PAID", "PAID", "PAID"]);
+    expect(result.get("A3")).toMatchObject({ coveredCents: 399998, pendingCents: 0 });
+  });
+
+  it("keeps an invoice partial when more than the tolerance is missing", () => {
+    const at = (missing: number) => allocateNotePayments([A1], [{ amountCents: 400000 - missing, invoiceId: null }]).get("A1");
+    expect(at(100)).toMatchObject({ status: "PAID", pendingCents: 0 });
+    expect(at(101)).toMatchObject({ status: "PARTIAL", pendingCents: 101 });
+  });
+
+  it("never calls an unpaid invoice paid because of the tolerance", () => {
+    const tiny = invoice("A1", 1, { linkCents: 50 });
+    expect(allocateNotePayments([tiny], []).get("A1")?.status).toBe("PENDING");
+  });
+
   it("reports every invoice as pending without payments", () => {
     const result = allocateNotePayments([A1], []);
     expect(result.get("A1")).toEqual({ coveredCents: 0, pendingCents: 400000, status: "PENDING" });
