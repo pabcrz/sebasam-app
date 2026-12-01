@@ -21,17 +21,21 @@ import { CustomerStatementDocument } from "./customer-statement-document";
 import { CustomerStatementImageDialog } from "./customer-statement-image-dialog";
 import { ApplyCreditDialog } from "@/features/payments/components/apply-credit-dialog";
 import { CashPaymentDialog } from "@/features/payments/components/cash-payment-dialog";
+import { invoiceLabel } from "@/features/invoices/components/invoice-upload-dialog";
+import type { NoteInvoicing } from "@/features/invoices/queries";
 import type { CustomerDetailedStatement } from "../customer-statement-queries";
 import { BackLink } from "@/components/layout/back-link";
 import { customerStatementHref, type StatementPeriodUnit, type StatementView } from "../customer-statement";
 
 type CustomerStatementViewProps = {
   statement: CustomerDetailedStatement;
+  invoicings?: NoteInvoicing[];
   recordPaymentAction?: (
     workOrderId: string,
     amount: string,
     operationKey: string,
     method: string,
+    invoiceId?: string,
   ) => Promise<{ payment: { amountCents: number; createdAt?: Date }; paidCents: number; remainingCents: number }>;
 };
 
@@ -92,7 +96,7 @@ function ClabeCopyButton({ bankName, clabe }: { bankName: string; clabe: string 
   );
 }
 
-export function CustomerStatementView({ statement, recordPaymentAction }: CustomerStatementViewProps) {
+export function CustomerStatementView({ statement, recordPaymentAction, invoicings = [] }: CustomerStatementViewProps) {
   const [selectedQuote, setSelectedQuote] = React.useState<QuotePreviewSummary | null>(null);
   const [imageOpen, setImageOpen] = React.useState(false);
   const [noteFilter, setNoteFilter] = React.useState<StatementNoteFilter>("all");
@@ -124,12 +128,18 @@ export function CustomerStatementView({ statement, recordPaymentAction }: Custom
 
   function renderDirectPaymentAction(note: CustomerDetailedStatement["notes"][number]) {
     if (!recordPaymentAction || note.remainingCents <= 0) return null;
+    const payableInvoices = (invoicings.find((invoicing) => invoicing.payableNoteId === note.payableNoteId)?.invoices ?? [])
+      .filter((invoice) => invoice.status !== "PAID")
+      .map((invoice) => ({ id: invoice.id, label: invoiceLabel(invoice), pendingCents: invoice.pendingCents }));
 
     return (
       <CashPaymentDialog
-        action={(amount, operationKey, method) =>
-          recordPaymentAction(note.workOrderId, amount, operationKey, method)
+        action={(amount, operationKey, method, invoiceId) =>
+          invoiceId
+            ? recordPaymentAction(note.workOrderId, amount, operationKey, method, invoiceId)
+            : recordPaymentAction(note.workOrderId, amount, operationKey, method)
         }
+        invoices={payableInvoices}
         quoteNumber={note.number}
         documentTitle={note.concepts}
         documentFolio={note.number}

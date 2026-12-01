@@ -188,6 +188,33 @@ describe("CustomerStatementView", () => {
     );
   });
 
+  it("lets the person choose which invoice a direct abono is for", async () => {
+    const user = userEvent.setup();
+    const recordPaymentAction = vi.fn().mockResolvedValue({ payment: { amountCents: 5000 }, paidCents: 6250, remainingCents: 13750 });
+    const statement = { ...baseStatement, notes: baseStatement.notes.map((note, index) => (index === 0 ? { ...note, payableNoteId: "pn-1" } : note)) };
+    const invoicings = [
+      {
+        payableNoteId: "pn-1",
+        noteTotalCents: 20000,
+        hasTax: true,
+        requiresInvoice: true,
+        invoicedCents: 5000,
+        toInvoice: false,
+        warnings: [],
+        invoices: [
+          { id: "inv-1", uuid: "U1", series: "A", folio: "10", issuedAt: new Date("2026-11-01T00:00:00Z"), linkCents: 5000, totalCents: 5000, withheldCents: 0, cancelledAt: null, paymentMethod: "PUE" as const, hasPdf: false, coveredCents: 0, pendingCents: 5000, status: "PENDING" as const },
+        ],
+      },
+    ];
+    render(<CustomerStatementView statement={statement} recordPaymentAction={recordPaymentAction} invoicings={invoicings} />);
+
+    await user.click(screen.getAllByRole("button", { name: /registrar abono para ot-001/i })[0]);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Aplicar a" }), "inv-1");
+    await user.click(screen.getByRole("button", { name: "Registrar pago" }));
+
+    await waitFor(() => expect(recordPaymentAction).toHaveBeenCalledWith("wo-1", "50.00", expect.any(String), "CASH", "inv-1"));
+  });
+
   it("filters selected notes by mutually exclusive status and shows matching counts", async () => {
     const user = userEvent.setup();
     const baseNote = baseStatement.notes[0];

@@ -412,4 +412,74 @@ describe("CashPaymentDialog", () => {
     // New operationKey (index 1) after success
     expect(action.mock.calls[1][1]).not.toBe(action.mock.calls[0][1]);
   });
+
+  describe("invoice selector", () => {
+    const invoices = [
+      { id: "i1", label: "A-1", pendingCents: 4000 },
+      { id: "i2", label: "A-2", pendingCents: 9000 },
+    ];
+    const result = { payment: { amountCents: 4000 }, paidCents: 6500, remainingCents: 3500 };
+
+    function renderWithInvoices(action = vi.fn().mockResolvedValue(result)) {
+      render(
+        <CashPaymentDialog action={action} quoteNumber="C-001" totalCents={10000} paidCents={2500} remainingCents={7500} invoices={invoices} />,
+      );
+      return action;
+    }
+
+    it("does not show the selector when there are no pending invoices", async () => {
+      const user = userEvent.setup();
+      renderDialog();
+      await user.click(screen.getByRole("button", { name: /registrar pago para/i }));
+      expect(screen.queryByLabelText("Aplicar a")).not.toBeInTheDocument();
+    });
+
+    it("starts on automatic with the full balance and sends no invoice", async () => {
+      const user = userEvent.setup();
+      const action = renderWithInvoices();
+      await user.click(screen.getByRole("button", { name: /registrar pago para/i }));
+
+      expect(screen.getByLabelText("Aplicar a")).toHaveValue("");
+      expect(screen.getByRole("option", { name: "Automático: la más antigua" })).toBeInTheDocument();
+      expect(screen.getByRole("textbox")).toHaveValue("75.00");
+
+      await user.click(screen.getByRole("button", { name: "Registrar pago" }));
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      expect(action.mock.calls[0]).toHaveLength(3);
+    });
+
+    it("fills the pending amount of the chosen invoice and sends it", async () => {
+      const user = userEvent.setup();
+      const action = renderWithInvoices();
+      await user.click(screen.getByRole("button", { name: /registrar pago para/i }));
+
+      await user.selectOptions(screen.getByLabelText("Aplicar a"), "i1");
+      expect(screen.getByRole("textbox")).toHaveValue("40.00");
+      await user.click(screen.getByRole("button", { name: "Registrar pago" }));
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      expect(action).toHaveBeenCalledWith("40.00", expect.any(String), "CASH", "i1");
+    });
+
+    it("never fills more than the note balance and keeps the amount editable", async () => {
+      const user = userEvent.setup();
+      renderWithInvoices();
+      await user.click(screen.getByRole("button", { name: /registrar pago para/i }));
+
+      await user.selectOptions(screen.getByLabelText("Aplicar a"), "i2");
+      expect(screen.getByRole("textbox")).toHaveValue("75.00");
+      await user.clear(screen.getByRole("textbox"));
+      await user.type(screen.getByRole("textbox"), "20.00");
+      expect(screen.getByRole("textbox")).toHaveValue("20.00");
+    });
+
+    it("resets the selection when reopened", async () => {
+      const user = userEvent.setup();
+      renderWithInvoices();
+      await user.click(screen.getByRole("button", { name: /registrar pago para/i }));
+      await user.selectOptions(screen.getByLabelText("Aplicar a"), "i1");
+      await user.click(screen.getByRole("button", { name: "Cancelar" }));
+      await user.click(screen.getByRole("button", { name: /registrar pago para/i }));
+      expect(screen.getByLabelText("Aplicar a")).toHaveValue("");
+    });
+  });
 });

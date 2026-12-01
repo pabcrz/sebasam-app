@@ -16,6 +16,7 @@ import { toDocumentPreviewProps } from "@/features/quotes/components/document-pr
 import { CashPaymentDialog, PaymentBalanceSummary } from "@/features/payments/components/cash-payment-dialog";
 import { NotePaymentHistory } from "@/features/payments/components/note-payment-history";
 import { NoteInvoices } from "@/features/invoices/components/note-invoices";
+import { invoiceLabel } from "@/features/invoices/components/invoice-upload-dialog";
 import type { NoteInvoicing } from "@/features/invoices/queries";
 import { QuoteBuilderDialog } from "@/features/quotes/components/quote-builder-dialog";
 import { ShareQuoteButton } from "@/features/quotes/components/share-quote-button";
@@ -25,7 +26,7 @@ import type { CustomerOption } from "@/features/quotes/components/quote-builder-
 import type { QuoteFormActionState } from "@/features/quotes/actions";
 import type { NotePaymentHistoryItem } from "@/features/payments/lib/payment-register";
 
-type PaymentAction = (amount: string, operationKey: string, method: string) => Promise<{
+type PaymentAction = (amount: string, operationKey: string, method: string, invoiceId?: string) => Promise<{
   payment: { amountCents: number };
   paidCents: number;
   remainingCents: number;
@@ -79,6 +80,9 @@ export function NotaDetailDialog({
   const totalCents = quote.effectiveTotalCents ?? Number(quote.totalCents ?? 0);
   const paidCents = quote.paidCents ?? 0;
   const remainingCents = quote.remainingCents ?? Math.max(0, totalCents - paidCents);
+  const payableInvoices = (invoicing?.invoices ?? [])
+    .filter((invoice) => invoice.status !== "PAID")
+    .map((invoice) => ({ id: invoice.id, label: invoiceLabel(invoice), pendingCents: invoice.pendingCents }));
   const documentProps = toDocumentPreviewProps(toQuotePreviewCardProps(quote), {
     typeLabel: "Nota",
     statusLabel: quote.status ? quoteStatusLabels[quote.status] : null,
@@ -123,6 +127,7 @@ export function NotaDetailDialog({
                     customerName={customerName}
                     receiptEnabled
                     allowedMethods={["CASH", "TRANSFER"]}
+                    invoices={payableInvoices}
                     triggerOnly
                   />
               ) : null}

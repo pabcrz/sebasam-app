@@ -37,7 +37,7 @@ type PaymentResult = {
 
 type WorkOrderPaymentAction = {
   workOrderId: string;
-  action: (amount: string, operationKey: string, method: string) => Promise<PaymentResult>;
+  action: (amount: string, operationKey: string, method: string, invoiceId?: string) => Promise<PaymentResult>;
 };
 
 type WorkOrderCommercialCorrectionAction = {
