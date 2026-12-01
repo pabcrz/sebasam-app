@@ -19,7 +19,7 @@ function ToolLink({ href, label, icon }: { href: string; label: string; icon: To
   return (
     <Button
       asChild
-      variant="outline"
+      variant="tool"
       size="sm"
       className="h-[var(--control-sm)] w-[var(--control-sm)] shrink-0 justify-center gap-0 px-0"
     >

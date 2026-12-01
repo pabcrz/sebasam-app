@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { ButtonVariant } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import {
   Button,
@@ -24,6 +25,7 @@ export type OperationalActionsMenuProps = {
   destructive?: ReactNode;
   triggerClassName?: string;
   triggerIconOnly?: boolean;
+  triggerVariant?: ButtonVariant;
 };
 
 export function OperationalActionsMenu({
@@ -36,13 +38,14 @@ export function OperationalActionsMenu({
   destructive,
   triggerClassName,
   triggerIconOnly = false,
+  triggerVariant = "ghost",
 }: OperationalActionsMenuProps) {
   return (
     <Dialog>
       <DialogTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
+          variant={triggerVariant}
           size="sm"
           className={triggerClassName ?? "min-h-11 px-3"}
           aria-label={triggerAriaLabel}

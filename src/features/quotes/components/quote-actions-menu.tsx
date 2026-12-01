@@ -34,7 +34,7 @@ export function QuoteActionsMenu({
       <DialogTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
+          variant="tool"
           size="sm"
           className={triggerClassName ?? "min-h-11 px-3"}
           aria-label={`Más acciones de cotización ${quoteNumber}`}

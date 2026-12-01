@@ -197,7 +197,7 @@ function CompletedNoteCard({
             searchCustomersAction={searchCustomersAction}
             triggerLabel="Corregir nota"
             triggerAriaLabel="Corregir nota"
-            triggerVariant="ghost"
+            triggerVariant="tool"
             triggerSize="sm"
             triggerClassName={toolClassName}
             triggerIconOnly
@@ -206,7 +206,7 @@ function CompletedNoteCard({
         printAction={
           <PrintActionButton
             url={`/admin/notas/${wo.id}/print?returnTo=${encodeURIComponent(noteReturnTo)}`}
-            variant="ghost"
+            variant="tool"
             size="sm"
             className={toolClassName}
             title={`Imprimir nota de remisión ${noteFolio}`}
@@ -220,7 +220,7 @@ function CompletedNoteCard({
           <ShareQuoteButton
             action={shareAction.bind(null, wo.quote.id)}
             quoteNumber={wo.quote.number}
-            variant="ghost"
+            variant="tool"
             className={toolClassName}
             iconOnly
           />
@@ -232,6 +232,7 @@ function CompletedNoteCard({
             triggerAriaLabel={`Más acciones de nota ${noteFolio}`}
             triggerTitle={`Más acciones de nota ${noteFolio}`}
             triggerClassName={toolClassName}
+            triggerVariant="tool"
             triggerIconOnly
             destructive={
               rollbackAction && workOrder ? (
