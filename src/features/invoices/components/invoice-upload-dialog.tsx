@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui";
 import { formatCents, formatShortDate } from "@/features/quotes/lib/format";
+import { invoiceLabel } from "../status";
 
 type Preview = {
   cfdi: {
@@ -30,10 +31,7 @@ type Preview = {
   warnings: string[];
 };
 
-export function invoiceLabel(invoice: { series: string | null; folio: string | null; uuid: string }) {
-  const number = [invoice.series, invoice.folio].filter(Boolean).join("-");
-  return number || invoice.uuid.slice(0, 8);
-}
+export { invoiceLabel };
 
 const fileInputClass =
   "block w-full text-sm text-[var(--color-text-main)] file:mr-3 file:rounded-[var(--radius-sm)] file:border file:border-[var(--color-border-input)] file:bg-[var(--color-surface)] file:px-3 file:py-2 file:text-sm";

@@ -5,6 +5,11 @@ export const INVOICE_TOLERANCE_CENTS = 100;
 
 export type InvoiceStatus = "PENDING" | "PARTIAL" | "PAID";
 
+/** What people call an invoice: series and folio, or the start of its UUID when it has neither. */
+export function invoiceLabel(invoice: { series: string | null; folio: string | null; uuid: string }) {
+  return [invoice.series, invoice.folio].filter(Boolean).join("-") || invoice.uuid.slice(0, 8);
+}
+
 export type InvoiceForStatus = {
   id: string;
   issuedAt: Date;

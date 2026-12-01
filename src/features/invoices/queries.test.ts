@@ -11,7 +11,7 @@ const { db } = vi.hoisted(() => ({
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/lib/auth/session", () => ({ requireOperationalRole: vi.fn().mockResolvedValue({}) }));
 
-import { getNoteInvoicing } from "./queries";
+import { getNoteInvoicing, listInvoicing } from "./queries";
 
 const note = (id: string, overrides: object = {}) => ({
   id,
@@ -122,5 +122,98 @@ describe("getNoteInvoicing", () => {
     const result = await getNoteInvoicing(["n1", "n2"]);
     expect(result.get("n1")).toMatchObject({ noteTotalCents: 11600, hasTax: true });
     expect(result.get("n2")).toMatchObject({ noteTotalCents: 1160000, hasTax: false });
+  });
+});
+
+describe("listInvoicing", () => {
+  const listed = (id: string, customer: string, reference: string, overrides: object = {}) =>
+    note(id, {
+      referenceNumber: reference,
+      issuedAt: new Date("2026-11-20T18:00:00Z"),
+      workOrder: { completedAt: new Date("2026-11-21T01:00:00Z") },
+      customer: { name: customer, commercialName: null },
+      ...overrides,
+    });
+
+  beforeEach(() => {
+    db.payableNote.findMany.mockResolvedValue([
+      listed("n1", "Transportes Uno", "N-001"),
+      listed("n2", "Flotilla Dos", "N-002", { totalCents: 800000 }),
+      listed("n3", "Taller Tres", "N-003", { totalCents: 500000 }),
+    ]);
+    db.customerInvoiceNote.findMany.mockResolvedValue([
+      link("n1", "A10", 1, 1160000),
+      link("n2", "A11", 2, 400000),
+      link("n2", "A12", 3, 400000),
+    ]);
+    db.paymentApplication.findMany.mockResolvedValue([
+      { payableNoteId: "n1", amountCents: 1160000, payment: { invoiceId: null } },
+      { payableNoteId: "n2", amountCents: 100000, payment: { invoiceId: "A12" } },
+    ]);
+  });
+
+  const rowsOf = async (input: Partial<Parameters<typeof listInvoicing>[0]> = {}) =>
+    (await listInvoicing({ status: "all", page: 1, ...input })).rows.map((row) => [row.noteReference, row.folio, row.status]);
+
+  it("lists notes to invoice first, then pending, partial and paid invoices", async () => {
+    expect(await rowsOf()).toEqual([
+      ["N-003", null, "TO_INVOICE"],
+      ["N-002", "A-11", "PENDING"],
+      ["N-002", "A-12", "PARTIAL"],
+      ["N-001", "A-10", "PAID"],
+    ]);
+  });
+
+  it.each([
+    ["to-invoice", [["N-003", null, "TO_INVOICE"]]],
+    ["pending", [["N-002", "A-11", "PENDING"]]],
+    ["partial", [["N-002", "A-12", "PARTIAL"]]],
+    ["paid", [["N-001", "A-10", "PAID"]]],
+  ] as const)("filters by %s", async (status, expected) => {
+    expect(await rowsOf({ status })).toEqual(expected);
+  });
+
+  it("searches by customer, folio and note without caring about case", async () => {
+    expect(await rowsOf({ search: "flotilla" })).toHaveLength(2);
+    expect(await rowsOf({ search: "a-10" })).toEqual([["N-001", "A-10", "PAID"]]);
+    expect(await rowsOf({ search: "n-003" })).toEqual([["N-003", null, "TO_INVOICE"]]);
+    expect(await rowsOf({ search: "nadie" })).toEqual([]);
+  });
+
+  it("shows the amount still to invoice for a note to invoice", async () => {
+    const { rows } = await listInvoicing({ status: "to-invoice", page: 1 });
+    expect(rows[0]).toMatchObject({ invoiceId: null, totalCents: 500000, pendingCents: 500000 });
+  });
+
+  it("totals what is pending to collect over every filtered row, not just the page", async () => {
+    const result = await listInvoicing({ status: "all", page: 1 });
+    expect(result.pendingCents).toBe(400000 + 300000);
+    expect((await listInvoicing({ status: "paid", page: 1 })).pendingCents).toBe(0);
+  });
+
+  it("pages in twenties and tells if there is a next page", async () => {
+    db.payableNote.findMany.mockResolvedValue(Array.from({ length: 25 }, (_, index) => listed(`x${index}`, `Cliente ${index}`, `N-${index}`)));
+    db.customerInvoiceNote.findMany.mockResolvedValue([]);
+    db.paymentApplication.findMany.mockResolvedValue([]);
+    const first = await listInvoicing({ status: "all", page: 1 });
+    expect([first.rows.length, first.hasNextPage]).toEqual([20, true]);
+    const second = await listInvoicing({ status: "all", page: 2 });
+    expect([second.rows.length, second.hasNextPage]).toEqual([5, false]);
+  });
+
+  it("points each row to its note in the month it was completed", async () => {
+    const { rows } = await listInvoicing({ status: "to-invoice", page: 1 });
+    expect(rows[0].noteMonth).toBe("2026-11");
+  });
+
+  it("asks for notes that require an invoice or have one that is not cancelled", async () => {
+    await listInvoicing({ status: "all", page: 1 });
+    expect(db.payableNote.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [{ requiresInvoice: true }, { invoiceLinks: { some: { invoice: { cancelledAt: null } } } }],
+        }),
+      }),
+    );
   });
 });
