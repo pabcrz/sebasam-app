@@ -15,6 +15,8 @@ import { toQuotePreviewCardProps, type QuotePreviewSummary } from "@/features/qu
 import { toDocumentPreviewProps } from "@/features/quotes/components/document-preview-model";
 import { CashPaymentDialog, PaymentBalanceSummary } from "@/features/payments/components/cash-payment-dialog";
 import { NotePaymentHistory } from "@/features/payments/components/note-payment-history";
+import { NoteInvoices } from "@/features/invoices/components/note-invoices";
+import type { NoteInvoicing } from "@/features/invoices/queries";
 import { QuoteBuilderDialog } from "@/features/quotes/components/quote-builder-dialog";
 import { ShareQuoteButton } from "@/features/quotes/components/share-quote-button";
 import { formatDate } from "@/features/quotes/lib/format";
@@ -49,6 +51,7 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   noteReturnTo: string;
   paymentHistory?: { totalCents: number; payments: NotePaymentHistoryItem[] };
+  invoicing?: NoteInvoicing;
   paymentAction?: PaymentAction;
   correctWorkOrderAction?: (state: QuoteFormActionState, formData: FormData) => Promise<QuoteFormActionState>;
   customers: CustomerOption[];
@@ -66,6 +69,7 @@ export function NotaDetailDialog({
   open,
   onOpenChange,
   paymentHistory,
+  invoicing,
   paymentAction,
   correctWorkOrderAction,
   customers,
@@ -137,6 +141,7 @@ export function NotaDetailDialog({
               ) : null}
             </div>
           </section>
+          {invoicing ? <NoteInvoices invoicing={invoicing} /> : null}
           <NotePaymentHistory
             title={quote.title}
             folio={noteFolio}

@@ -22,6 +22,7 @@ import { ShareQuoteButton } from "@/features/quotes/components/share-quote-butto
 import { NoteArchiveRevocationAction } from "@/features/quotes/components/note-archive-revocation-actions";
 import { PrintActionButton } from "@/features/quotes/components/print-action-button";
 import type { NotePaymentHistoryItem } from "@/features/payments/lib/payment-register";
+import type { NoteInvoicing } from "@/features/invoices/queries";
 import { Icon } from "@/components/ui/icon";
 import type { CustomerOption } from "@/features/quotes/components/quote-builder-contracts";
 import type { QuoteFormActionState } from "@/features/quotes/actions";
@@ -63,6 +64,7 @@ interface WorkOrderCompletedListProps {
   rollbackAction?: WorkOrderActions["rollback"];
   noteReturnTo?: string;
   paymentHistories?: Array<{ workOrderId: string; totalCents: number; payments: NotePaymentHistoryItem[] }>;
+  invoicings?: NoteInvoicing[];
 }
 
 /** Icon-only footer tool on the 32px control with a 44px touch area. */
@@ -89,6 +91,7 @@ type CompletedNoteCardProps = {
   correctWorkOrderAction: WorkOrderCommercialCorrectionAction["action"] | undefined;
   archiveRevocationAction: NoteArchiveRevocationAction | undefined;
   paymentHistory: { workOrderId: string; totalCents: number; payments: NotePaymentHistoryItem[] } | undefined;
+  invoicing?: NoteInvoicing;
   customers: CustomerOption[];
   searchCustomersAction?: (input: unknown) => Promise<CustomerOption[]>;
   shareAction: WorkOrderCompletedListProps["shareAction"];
@@ -103,6 +106,7 @@ function CompletedNoteCard({
   correctWorkOrderAction,
   archiveRevocationAction,
   paymentHistory,
+  invoicing,
   customers,
   searchCustomersAction,
   shareAction,
@@ -154,6 +158,7 @@ function CompletedNoteCard({
         onOpenChange={(open) => (open ? panel.open("manage") : panel.close("manage"))}
         noteReturnTo={noteReturnTo}
         paymentHistory={paymentHistory}
+        invoicing={invoicing}
         paymentAction={paymentAction}
         correctWorkOrderAction={correctWorkOrderAction}
         shareAction={shareAction.bind(null, wo.quote.id)}
@@ -290,6 +295,7 @@ export function WorkOrderCompletedList({
   rollbackAction,
   noteReturnTo = "/admin/notas",
   paymentHistories = [],
+  invoicings = [],
 }: WorkOrderCompletedListProps) {
   const paymentActionMap = new Map(recordPaymentActions.map((p) => [p.workOrderId, p.action]));
   const correctWorkOrderActionMap = new Map(correctWorkOrderActions.map((c) => [c.workOrderId, c.action]));
@@ -307,6 +313,7 @@ export function WorkOrderCompletedList({
             correctWorkOrderAction={correctWorkOrderActionMap.get(wo.id)}
             archiveRevocationAction={archiveRevocationActionMap.get(wo.quote.id)}
             paymentHistory={paymentHistories.find((history) => history.workOrderId === wo.id)}
+            invoicing={invoicings.find((invoicing) => invoicing.payableNoteId === wo.payableNoteId)}
             customers={customers}
             searchCustomersAction={searchCustomersAction}
             shareAction={shareAction}

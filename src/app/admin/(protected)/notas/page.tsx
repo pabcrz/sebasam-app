@@ -24,6 +24,7 @@ import { QuoteBuilderDialog } from "@/features/quotes/components/quote-builder-d
 import { getCurrentProfile, isAdminRole } from "@/lib/auth/session";
 import { formatCents } from "@/features/quotes/lib/format";
 import { getNotePaymentHistory } from "@/features/payments/queries";
+import { getNoteInvoicing } from "@/features/invoices/queries";
 
 export const metadata: Metadata = {
   title: "Notas",
@@ -50,6 +51,7 @@ export default async function NotasPage({ searchParams }: { searchParams: Promis
   ]);
   const workOrders = result?.workOrders ?? [];
   const paymentHistories = result ? await getNotePaymentHistory(workOrders.map((workOrder) => workOrder.id)) : new Map();
+  const invoicings = result ? Array.from((await getNoteInvoicing(workOrders.map((workOrder) => workOrder.payableNoteId))).values()) : [];
   const quoteMap = new Map(workOrders.map((wo) => [wo.quote.id, wo.quote]));
   const noteReturnTo = notasHref(filters, { operationalFilters: true });
   const selectedCustomer = filters.customerId
@@ -150,6 +152,7 @@ export default async function NotasPage({ searchParams }: { searchParams: Promis
                })) : []}
                rollbackAction={rollbackWorkOrderAction}
                noteReturnTo={noteReturnTo}
+              invoicings={invoicings}
               paymentHistories={workOrders.map((workOrder) => ({
                 workOrderId: workOrder.id,
                 ...(paymentHistories.get(workOrder.id) ?? { totalCents: Number(workOrder.quote.totalCents ?? 0), payments: [] }),
