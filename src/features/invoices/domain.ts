@@ -31,6 +31,7 @@ async function validate(input: { payableNoteId: string; xml: Uint8Array }) {
     select: {
       taxCents: true,
       requiresInvoice: true,
+      quote: { select: { taxCents: true } },
       customer: { select: { fiscalProfiles: { select: { taxId: true } } } },
       invoiceLinks: {
         select: {
@@ -40,7 +41,7 @@ async function validate(input: { payableNoteId: string; xml: Uint8Array }) {
       },
     },
   });
-  const hasTax = Number(note.quote?.taxCents ?? extra?.taxCents ?? 0) > 0;
+  const hasTax = Number(extra?.quote?.taxCents ?? extra?.taxCents ?? 0) > 0;
   if (!hasTax) {
     throw new InvoiceError('La nota no incluye IVA. Usa "Corregir nota" para agregarlo antes de facturar.');
   }

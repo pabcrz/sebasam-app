@@ -39,11 +39,11 @@ function setNote(overrides: { read?: object; extra?: object } = {}) {
     referenceNumber: "N-100",
     totalCents: 1160000,
     customerId: "c1",
-    quote: { taxCents: 160000 },
     ...overrides.read,
   });
   db.payableNote.findUnique.mockResolvedValue({
     taxCents: 0,
+    quote: { taxCents: 160000 },
     requiresInvoice: false,
     customer: { fiscalProfiles: [{ taxId: "XEXX010101000" }] },
     invoiceLinks: [],
@@ -78,14 +78,14 @@ describe("previewInvoice", () => {
   });
 
   it("rejects a note without tax", async () => {
-    setNote({ read: { quote: { taxCents: 0 } } });
+    setNote({ extra: { quote: { taxCents: 0 } } });
     await expect(previewInvoice({ payableNoteId: "pn1", xml })).rejects.toThrow(
       'La nota no incluye IVA. Usa "Corregir nota" para agregarlo antes de facturar.',
     );
   });
 
   it("uses the note tax when the note has no quote", async () => {
-    setNote({ read: { quote: null }, extra: { taxCents: 160000 } });
+    setNote({ extra: { quote: null, taxCents: 160000 } });
     await expect(previewInvoice({ payableNoteId: "pn1", xml })).resolves.toMatchObject({ warnings: [] });
   });
 
