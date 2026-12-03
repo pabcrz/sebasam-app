@@ -33,7 +33,7 @@ describe("getAdminNav", () => {
 
     expect(nav.sheet.map((group) => group.title)).toEqual(["Operación", "Herramientas", "Administración"]);
     expect(nav.sheet.map((group) => group.items.map((item) => item.href))).toEqual([
-      ["/admin/customers", "/admin/workers", "/admin/nomina", "/admin/balance"],
+      ["/admin/customers", "/admin/workers", "/admin/nomina", "/admin/balance", "/admin/facturas"],
       ["/admin/historical", "/asistente"],
       ["/admin/configuracion-pago", "/admin/users"],
     ]);
@@ -141,5 +141,12 @@ describe("desktop rail preference", () => {
 
     expect(readRailExpanded()).toBe(false);
     expect(() => writeRailExpanded(true)).not.toThrow();
+  });
+
+  it("shows Facturas to the assistant and the owner but not in the patron view", () => {
+    const hrefs = (role: string) => getAdminNav(role).desktop.map((item) => item.href);
+    expect(hrefs("ADMIN_ASSISTANT")).toContain("/admin/facturas");
+    expect(hrefs("SUPER_ADMIN")).toContain("/admin/facturas");
+    expect(hrefs("ADMIN")).not.toContain("/admin/facturas");
   });
 });

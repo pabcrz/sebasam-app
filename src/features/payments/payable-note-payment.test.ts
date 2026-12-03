@@ -6,6 +6,7 @@ import { getPayableNoteReadModel, recordPayableNotePayment } from "@/features/pa
 const { tx } = vi.hoisted(() => {
   const tx = {
     payableNote: { findUnique: vi.fn() },
+    customerInvoiceNote: { findFirst: vi.fn() },
     paymentApplication: { aggregate: vi.fn(), create: vi.fn() },
     payment: { findUnique: vi.fn(), create: vi.fn() },
     ledgerEntry: { create: vi.fn() },
@@ -79,6 +80,29 @@ describe("recordPayableNotePayment", () => {
         payableNoteId: "sale-note-1",
       }),
     });
+  });
+
+  it("persists the chosen invoice when it belongs to the note", async () => {
+    tx.customerInvoiceNote.findFirst.mockResolvedValue({ invoiceId: "inv-1" });
+    await recordPayableNotePayment({ payableNoteId: "sale-note-1", amountCents: 500, operationKey: "sale-payment-inv", invoiceId: "inv-1" });
+    expect(tx.customerInvoiceNote.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ invoiceId: "inv-1", payableNoteId: "sale-note-1" }) }),
+    );
+    expect(tx.payment.create).toHaveBeenCalledWith({ data: expect.objectContaining({ invoiceId: "inv-1" }) });
+  });
+
+  it("rejects an invoice that does not belong to the note without writing", async () => {
+    tx.customerInvoiceNote.findFirst.mockResolvedValue(null);
+    await expect(
+      recordPayableNotePayment({ payableNoteId: "sale-note-1", amountCents: 500, operationKey: "sale-payment-bad", invoiceId: "inv-9" }),
+    ).rejects.toThrow("La factura elegida no pertenece a esta nota o está cancelada.");
+    expect(tx.payment.create).not.toHaveBeenCalled();
+  });
+
+  it("ignores an empty invoice id", async () => {
+    await recordPayableNotePayment({ payableNoteId: "sale-note-1", amountCents: 500, operationKey: "sale-payment-empty", invoiceId: "" });
+    expect(tx.customerInvoiceNote.findFirst).not.toHaveBeenCalled();
+    expect(tx.payment.create).toHaveBeenCalledWith({ data: expect.not.objectContaining({ invoiceId: expect.anything() }) });
   });
 });
 
@@ -160,4 +184,5 @@ describe("getPayableNoteReadModel", () => {
     expect(note.remainingCents).toBe(1000);
     expect(note.workOrderId).toBeNull();
   });
+
 });

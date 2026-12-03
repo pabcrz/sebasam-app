@@ -8,6 +8,7 @@ import {
 import type { PayableNoteStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { withHistoricalBalances, type NotePaymentHistoryItem } from "@/features/payments/lib/payment-register";
+import { INVOICE_MISMATCH_MESSAGE, isInvoiceOfNote } from "@/features/invoices/invoice-link";
 import { getEffectiveSettlementTotals } from "@/features/settlement-agreements/domain";
 
 export class PayableNoteError extends Error {
@@ -47,6 +48,8 @@ type RecordPayableNotePaymentInput = {
   amountCents: number;
   operationKey: string;
   method?: PaymentMethod;
+  /** Invoice of the note this payment is meant for; empty means "the oldest one". */
+  invoiceId?: string;
   actorId?: string;
 };
 
@@ -204,12 +207,17 @@ export async function recordPayableNotePayment(input: RecordPayableNotePaymentIn
       throw new PayableNoteError("Payments can only be registered for issued notes.");
     }
     if (!note.customerId) throw new PayableNoteError("The payable note has no customer.");
+    const invoiceId = input.invoiceId || undefined;
+    if (invoiceId && !(await isInvoiceOfNote(tx, invoiceId, note.id))) {
+      throw new PayableNoteError(INVOICE_MISMATCH_MESSAGE);
+    }
     const payment = await tx.payment.create({
       data: {
         operationKey: input.operationKey,
         customerId: note.customerId,
         quoteId: note.quoteId,
         payableNoteId: note.id,
+        ...(invoiceId ? { invoiceId } : {}),
         method: input.method ?? PaymentMethod.CASH,
         amountCents: input.amountCents,
         status: PaymentStatus.PAID,

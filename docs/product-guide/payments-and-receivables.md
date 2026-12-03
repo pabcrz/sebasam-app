@@ -58,6 +58,22 @@ El efectivo no exige link ni cuentas: permite total o abono parcial. Transferenc
 | R16 | Responsabilidad fiscal interna | En el MVP, el personal define la preferencia de factura y captura o reutiliza `CustomerFiscalProfile`; el cliente no elige factura ni llena datos fiscales en la página pública. |
 | R18 | Instrucciones públicas para transferencia | El link `/datos-de-pago/[token]` es opcional y exclusivo para transferencia: comunica un importe ya decidido, solo las cuentas elegibles y el contacto o envío de comprobante. No incluye selector de factura ni formulario fiscal. |
 
+## Facturas de clientes
+
+Las facturas se timbran fuera del sistema; aquí se **registran y se les da seguimiento**. Una nota con IVA puede tener una o varias facturas (por ejemplo, cuando el cliente pide dividirla).
+
+1. En la nota, marca **Requiere factura**. Mientras las facturas no cubran su total, aparece como **Por facturar**. Si la nota no tiene IVA, primero agrégalo con **Corregir nota**.
+2. Con **Agregar factura** sube el XML (obligatorio) y, si quieres, el PDF. El sistema lee el XML, te muestra lo que encontró y los avisos; confirma para guardarla. XML y PDF juntos pueden pesar hasta 4 MB.
+3. El estado de cada factura (**Pendiente**, **Parcial** o **Pagada**) no se captura: se calcula con los pagos de la nota. Al registrar un abono puedes elegir **Aplicar a** una factura; si no eliges, se cubre la más antigua primero.
+4. En **Facturas** (menú Operación) ves lo facturado y su cobro, con filtros por estado y búsqueda por cliente, folio o nota.
+
+Reglas a tener presentes:
+
+- Una diferencia de hasta $1.00 entre la nota y sus facturas se da por cubierta.
+- Si una factura lleva retenciones, la nota conserva ese importe como saldo pendiente y el sistema lo avisa; cerrarlo todavía no se resuelve en el sistema.
+- Cancelar una factura aquí solo la deja de contar en la nota; la cancelación ante el SAT se hace en el software de facturación.
+- Los archivos se guardan en un almacenamiento privado que no entra en los respaldos de la base de datos.
+
 ## Límites y siguiente paso
 
 Se conserva trazabilidad; [rollback de orden](quotes-work-orders-notes.md#de-cotización-a-trabajo) se bloquea con actividad financiera. No se verificó conciliación bancaria automática, validación automática de comprobantes ni cobertura fiscal integral. Para estado de cuenta consultar [cliente](customers-workers-payroll.md#clientes); para interpretar indicadores, [panel](dashboard.md). La impresión no prueba liquidación.

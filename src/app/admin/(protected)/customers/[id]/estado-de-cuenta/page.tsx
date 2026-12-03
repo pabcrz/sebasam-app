@@ -5,6 +5,7 @@ import { parseCustomerStatementParams } from "@/features/customers/customer-stat
 import { getCustomerDetailedStatement } from "@/features/customers/customer-statement-queries";
 import { CustomerStatementView } from "@/features/customers/components/customer-statement-view";
 import { recordPaymentAction } from "@/features/payments/actions";
+import { getNoteInvoicing } from "@/features/invoices/queries";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -36,9 +37,13 @@ export default async function CustomerStatementPage({ params, searchParams }: Pa
     notFound();
   }
 
+  const noteIds = statement.notes.flatMap((note) => (note.payableNoteId ? [note.payableNoteId] : []));
+  const invoicings = Array.from((await getNoteInvoicing(noteIds)).values());
+
   return (
     <CustomerStatementView
       statement={statement}
+      invoicings={invoicings}
       {...(isAdminRole(profile.role) ? { recordPaymentAction } : {})}
     />
   );

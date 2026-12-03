@@ -67,6 +67,13 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     patron: true,
   },
   {
+    href: "/admin/facturas",
+    label: "Facturas",
+    icon: "clipboard",
+    group: "operacion",
+    description: "Lo facturado y su cobro",
+  },
+  {
     href: "/admin/historical",
     label: "Carga de histórico",
     icon: "history",

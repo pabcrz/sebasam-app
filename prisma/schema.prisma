@@ -606,10 +606,12 @@ model PayableNote {
   kind            PayableNoteKind   @default(WORK)
   issuedAt        DateTime?
   paymentDueDate  DateTime?
+  requiresInvoice Boolean           @default(false)
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
   customer                    Customer?                              @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  invoiceLinks                CustomerInvoiceNote[]
   quote                       Quote?                                 @relation(fields: [quoteId], references: [id], onDelete: Restrict)
   workOrder                   WorkOrder?                             @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
   paymentRequests             PaymentRequest[]
@@ -679,6 +681,8 @@ model Payment {
   quoteId          String?
   payableNoteId    String?
   paymentRequestId String?
+  /// Invoice the person said this payment is for; optional, status of invoices is derived from it.
+  invoiceId        String?
   method           PaymentMethod
   amountCents      Int
   status           PaymentStatus @default(PAID)
@@ -692,6 +696,7 @@ model Payment {
   quote                  Quote?               @relation(fields: [quoteId], references: [id], onDelete: Restrict)
   payableNote            PayableNote?         @relation(fields: [payableNoteId], references: [id], onDelete: Restrict)
   paymentRequest         PaymentRequest?      @relation(fields: [paymentRequestId], references: [id], onDelete: SetNull)
+  invoice                CustomerInvoice?     @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
   reversedBy             UserProfile?         @relation("PaymentReverser", fields: [reversedById], references: [id], onDelete: Restrict)
   applications           PaymentApplication[]
   ledgerEntries          LedgerEntry[]
@@ -702,6 +707,7 @@ model Payment {
   @@index([quoteId])
   @@index([payableNoteId])
   @@index([paymentRequestId])
+  @@index([invoiceId])
   @@index([quoteId, status])
   @@index([status, createdAt])
   @@index([reversedAt])
@@ -1116,5 +1122,49 @@ model ExpenseAllocation {
   payableNote PayableNote @relation(fields: [payableNoteId], references: [id], onDelete: Restrict)
 
   @@unique([expenseId, payableNoteId])
+  @@index([payableNoteId])
+}
+
+enum InvoicePaymentMethod {
+  PUE
+  PPD
+}
+
+/// A stamped CFDI issued to a customer. Its payment status is never stored: it is derived from the note's payments.
+model CustomerInvoice {
+  id             String               @id @default(cuid())
+  uuid           String               @unique
+  series         String?
+  folio          String?
+  issuedAt       DateTime
+  issuerRfc      String
+  receiverRfc    String
+  receiverName   String?
+  subtotalCents  Int
+  totalCents     Int
+  withheldCents  Int                  @default(0)
+  paymentMethod  InvoicePaymentMethod
+  xmlPath        String
+  pdfPath        String?
+  uploadedById   String?              @db.Uuid
+  cancelledAt    DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  notes    CustomerInvoiceNote[]
+  payments Payment[]
+
+  @@index([issuedAt])
+}
+
+model CustomerInvoiceNote {
+  invoiceId     String
+  payableNoteId String
+  amountCents   Int
+
+  invoice     CustomerInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  payableNote PayableNote     @relation(fields: [payableNoteId], references: [id], onDelete: Restrict)
+
+  @@id([invoiceId, payableNoteId])
   @@index([payableNoteId])
 }

@@ -12,6 +12,7 @@ export type StatementNoteItem = {
   id: string;
   number: string;
   workOrderId: string;
+  payableNoteId?: string | null;
   quoteId: string;
   completedAt: Date | null;
   paymentDueDate: Date | null;
@@ -199,6 +200,7 @@ export async function getCustomerDetailedStatement(
         quote: { customerId },
       },
     include: {
+      payableNote: { select: { id: true } },
       quote: {
         include: {
           customer: true,
@@ -367,6 +369,7 @@ export async function getCustomerDetailedStatement(
       id: wo.id,
       number: wo.number,
       workOrderId: wo.id,
+      payableNoteId: wo.payableNote?.id ?? null,
       quoteId: wo.quote.id,
       completedAt: wo.completedAt,
       paymentDueDate: dueDate,

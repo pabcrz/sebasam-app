@@ -18,6 +18,7 @@ export async function recordPaymentAction(
   amount: string,
   operationKey: string,
   method: string,
+  invoiceId?: string,
 ) {
   const session = await requireAdmin();
   const actorId = session?.profile?.id;
@@ -46,6 +47,7 @@ export async function recordPaymentAction(
     amountCents,
     operationKey,
     method: paymentMethod,
+    ...(invoiceId ? { invoiceId } : {}),
     ...(actorId ? { actorId } : {}),
   });
 
@@ -62,6 +64,7 @@ export async function recordPayableNotePaymentAction(
   amount: string,
   operationKey: string,
   method: string,
+  invoiceId?: string,
 ) {
   const session = await requireAdmin();
   const amountCents = parseCashAmountCents(amount);
@@ -73,6 +76,7 @@ export async function recordPayableNotePaymentAction(
     amountCents,
     operationKey,
     method: paymentMethod,
+    ...(invoiceId ? { invoiceId } : {}),
     actorId: session?.profile?.id,
   });
   revalidatePath("/admin/notas");

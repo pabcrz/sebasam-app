@@ -136,6 +136,7 @@ type Store = {
   ledgerEntries: LedgerEntryDouble[];
   corrections: Map<string, CorrectionDouble>;
   correctionApplications: Map<string, CorrectionApplicationDouble>;
+  invoiceLinks: Array<{ invoiceId: string; payableNoteId: string; cancelled?: boolean }>;
 };
 
 function createMockDb(initialState?: Partial<Store>) {
@@ -150,6 +151,7 @@ function createMockDb(initialState?: Partial<Store>) {
     ledgerEntries: [...(initialState?.ledgerEntries ?? [])],
     corrections: new Map(initialState?.corrections ?? []),
     correctionApplications: new Map(initialState?.correctionApplications ?? []),
+    invoiceLinks: [...(initialState?.invoiceLinks ?? [])],
   };
 
   let idCounter = 1;
@@ -235,6 +237,13 @@ function createMockDb(initialState?: Partial<Store>) {
     },
     paymentRequest: {
       findUnique: vi.fn().mockResolvedValue(null),
+    },
+    customerInvoiceNote: {
+      findFirst: vi.fn().mockImplementation(async ({ where }) =>
+        store.invoiceLinks.find(
+          (link) => link.invoiceId === where.invoiceId && link.payableNoteId === where.payableNoteId && !link.cancelled,
+        ) ?? null,
+      ),
     },
     payment: {
       findUnique: vi.fn().mockImplementation(async ({ where }) => {
@@ -1335,5 +1344,83 @@ describe("correctPayment", () => {
     expect(result.totalShortfallCents).toBe(0);
     expect(result.excessCreditCents).toBe(10000);
     expect(store.correctionApplications.size).toBe(0);
+  });
+});
+
+describe("payments remember the chosen invoice", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const rejection = "La factura elegida no pertenece a esta nota o está cancelada.";
+
+  function setup(invoiceLinks: Store["invoiceLinks"] = [{ invoiceId: "inv-1", payableNoteId: "payable-wo-1" }]) {
+    const quotes = new Map([
+      ["quote-1", { id: "quote-1", customerId: "cust-1", status: QuoteStatus.APPROVED, totalCents: 10000, subtotalCents: 10000, taxCents: 0, discountCents: 0, taxEnabled: false, items: [{ description: "Repair", quantity: 1, unitPriceCents: 10000 }] }],
+    ]);
+    const workOrders = new Map([
+      ["wo-1", { id: "wo-1", quoteId: "quote-1", status: WorkOrderStatus.COMPLETED, completedAt: new Date("2026-08-20T10:00:00Z") }],
+    ]);
+    return createMockDb({ quotes, workOrders, invoiceLinks });
+  }
+
+  it("persists the chosen invoice on the payment", async () => {
+    const { store } = setup();
+    const result = await recordPayment({ workOrderId: "wo-1", amountCents: 4000, operationKey: "op-inv", invoiceId: "inv-1" });
+    expect(store.payments.get(result.payment.id)).toMatchObject({ invoiceId: "inv-1" });
+  });
+
+  it("persists no invoice when none is chosen or the id is empty", async () => {
+    const { store } = setup();
+    const first = await recordPayment({ workOrderId: "wo-1", amountCents: 1000, operationKey: "op-none" });
+    const second = await recordPayment({ workOrderId: "wo-1", amountCents: 1000, operationKey: "op-empty", invoiceId: "" });
+    expect(store.payments.get(first.payment.id)?.invoiceId ?? null).toBeNull();
+    expect(store.payments.get(second.payment.id)?.invoiceId ?? null).toBeNull();
+  });
+
+  it.each([
+    ["an invoice of another note", [{ invoiceId: "inv-1", payableNoteId: "payable-other" }]],
+    ["a cancelled invoice", [{ invoiceId: "inv-1", payableNoteId: "payable-wo-1", cancelled: true }]],
+    ["an unknown invoice", []],
+  ])("rejects %s without writing anything", async (_label, links) => {
+    const { store } = setup(links);
+    await expect(
+      recordPayment({ workOrderId: "wo-1", amountCents: 4000, operationKey: "op-bad", invoiceId: "inv-1" }),
+    ).rejects.toThrow(rejection);
+    expect(store.payments.size).toBe(0);
+    expect(store.ledgerEntries).toHaveLength(0);
+  });
+
+  it("rejects an invoice when the payment targets no note", async () => {
+    const { store } = setup();
+    await expect(
+      recordPayment({ customerId: "cust-1", amountCents: 1000, operationKey: "op-no-note", invoiceId: "inv-1" }),
+    ).rejects.toThrow(rejection);
+    expect(store.payments.size).toBe(0);
+  });
+
+  it("keeps the chosen invoice on the replacement of a corrected payment", async () => {
+    const { store } = setup();
+    const original = await recordPayment({ workOrderId: "wo-1", amountCents: 4000, operationKey: "op-orig", invoiceId: "inv-1" });
+    const correction = await correctPayment({
+      originalPaymentId: original.payment.id,
+      amountCents: 3000,
+      method: PaymentMethod.TRANSFER,
+      reason: "Monto mal capturado",
+      operationKey: "op-corr",
+      actorId: "admin-1",
+    });
+    expect(store.payments.get(correction.replacementPaymentId)).toMatchObject({ invoiceId: "inv-1", amountCents: 3000 });
+  });
+
+  it("leaves the right balance when tax is added to a note that already has payments", async () => {
+    const { store, transaction } = setup();
+    await recordPayment({ workOrderId: "wo-1", amountCents: 4000, operationKey: "op-before-tax" });
+
+    const quote = store.quotes.get("quote-1")!;
+    store.quotes.set("quote-1", { ...quote, taxEnabled: true, taxCents: 1600, totalCents: 11600 });
+
+    await expect(getNoteFinancialSummary(transaction, "wo-1")).resolves.toMatchObject({
+      appliedCents: 4000,
+      pendingBalanceCents: 7600,
+    });
   });
 });
