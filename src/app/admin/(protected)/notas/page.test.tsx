@@ -21,6 +21,7 @@ vi.mock("@/lib/auth/session", () => ({
 vi.mock("@/features/work-orders/components/work-order-completed-list", () => ({ WorkOrderCompletedList: vi.fn(() => null) }));
 vi.mock("@/features/payments/actions", () => ({
   recordPaymentAction: vi.fn(),
+  recordPayableNotePaymentAction: vi.fn(),
   correctPaymentAction: vi.fn(),
 }));
 vi.mock("@/features/work-orders/actions", () => ({
@@ -41,7 +42,7 @@ import { getNoteInvoicing } from "@/features/invoices/queries";
 import { getCurrentProfile, isAdminRole } from "@/lib/auth/session";
 import { WorkOrderCompletedList } from "@/features/work-orders/components/work-order-completed-list";
 import { parseNotasParams } from "@/features/work-orders/notas-period";
-import { recordPaymentAction } from "@/features/payments/actions";
+import { recordPayableNotePaymentAction, recordPaymentAction } from "@/features/payments/actions";
 import { getOrCreateSharedQuoteAction } from "@/features/quotes/actions";
 import { rollbackWorkOrderAction } from "@/features/work-orders/actions";
 const raw = {
@@ -52,7 +53,7 @@ const raw = {
   showArchived: "true", showCancelled: "true", page: "2",
 };
 const totals = { totalPendingCents: 250_000, totalOverdueCents: 50_000, totalPaidCents: 150_000 };
-const items = [{ id: "work-1", payableNoteId: "pn-work-1", quote: { id: "quote-1", totalCents: 10000, hasRevocablePublicLink: true } }, { id: "sale-1", payableNoteId: "pn-sale-1", quote: { id: "quote-sale", totalCents: 20000, hasRevocablePublicLink: false } }];
+const items = [{ id: "work-1", kind: "WORK", payableNoteId: "pn-work-1", quote: { id: "quote-1", totalCents: 10000, hasRevocablePublicLink: true } }, { id: "sale-1", kind: "SALE", payableNoteId: "pn-sale-1", quote: { id: "quote-sale", totalCents: 20000, hasRevocablePublicLink: false } }];
 function urlValues(href: string) { return Object.fromEntries(new URL(href, "http://fixture").searchParams); }
 import { createDirectOperationFromWorkspace } from "@/features/work-orders/actions";
 import NotasPage from "./page";
@@ -148,6 +149,9 @@ describe("NotasPage", () => {
     if (admin) {
       await props.recordPaymentActions![0].action("10", "test-operation", "CASH");
       expect(recordPaymentAction).toHaveBeenCalledExactlyOnceWith("work-1", "10", "test-operation", "CASH");
+      await props.recordPaymentActions![1].action("20", "sale-operation", "TRANSFER", "inv-1");
+      expect(recordPayableNotePaymentAction).toHaveBeenCalledExactlyOnceWith("pn-sale-1", "20", "sale-operation", "TRANSFER", "inv-1");
+      expect(recordPaymentAction).toHaveBeenCalledTimes(1);
       expect(props.archiveRevocationActions?.map((a) => a.canRevoke)).toEqual([true, false]);
     }
   });
