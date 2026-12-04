@@ -197,7 +197,7 @@ export type CompletedNoteQuote = SerializedCompletedWorkOrder["quote"] & {
 };
 export type CompletedWorkOrderItem = Omit<SerializedCompletedWorkOrder, "quote"> & {
   kind: "WORK";
-  payableNoteId: string;
+  payableNoteId: string | null;
   quote: CompletedNoteQuote;
 };
 export type CompletedSaleNoteItem = {
@@ -340,6 +340,7 @@ export async function listCompletedWorkOrders(input: ListCompletedWorkOrdersInpu
 
   const eligible = input.kind === "SALE" ? [] : await prisma.$queryRaw<Array<{
     id: string;
+    payableNoteId: string | null;
     effectiveTotalCents: bigint;
     paidCents: bigint;
     activePaymentId: string | null;
@@ -352,6 +353,7 @@ export async function listCompletedWorkOrders(input: ListCompletedWorkOrdersInpu
   }>>(Prisma.sql`
     SELECT
       wo.id,
+      pn.id AS "payableNoteId",
       ${effectiveTotalCentsExpr} AS "effectiveTotalCents",
       ${paidCentsExpr} AS "paidCents",
       (array_agg(p.id ORDER BY p."createdAt" ASC, p.id ASC) FILTER (WHERE ${activeAppCondition}))[1] AS "activePaymentId",
@@ -370,7 +372,7 @@ export async function listCompletedWorkOrders(input: ListCompletedWorkOrdersInpu
     LEFT JOIN "PaymentApplication" pa ON pa."workOrderId" = wo.id AND pa."reversedAt" IS NULL
     LEFT JOIN "Payment" p ON p.id = pa."paymentId" AND p.status::text = ${PaymentStatus.PAID} AND p."reversedAt" IS NULL
     ${baseWhere}
-    GROUP BY wo.id, wo."completedAt", wo."paymentDueDate", q."totalCents", sa."settlementTotalCents"
+    GROUP BY wo.id, pn.id, wo."completedAt", wo."paymentDueDate", q."totalCents", sa."settlementTotalCents"
     ${havingClause}
     ORDER BY wo."completedAt" DESC, wo.id DESC
   `);
@@ -433,7 +435,7 @@ export async function listCompletedWorkOrders(input: ListCompletedWorkOrdersInpu
     ? eligible.map((row) => ({ ...row, kind: "WORK" as const }))
     : [
         ...eligible.map((row) => ({ ...row, kind: "WORK" as const, sortDate: row.completedAt })),
-        ...saleEligible.map((row) => ({ ...row, kind: "SALE" as const, sortDate: row.issuedAt })),
+        ...saleEligible.map((row) => ({ ...row, kind: "SALE" as const, payableNoteId: row.id, sortDate: row.issuedAt })),
       ].sort((a, b) => (b.sortDate?.getTime() ?? 0) - (a.sortDate?.getTime() ?? 0) || b.id.localeCompare(a.id) || a.kind.localeCompare(b.kind));
 
   // Window SUM(bigint) returns NUMERIC (Prisma.Decimal). Convert each addend
@@ -468,7 +470,7 @@ export async function listCompletedWorkOrders(input: ListCompletedWorkOrdersInpu
     page: input.page,
     hasNextPage: allEligible.length > offset + pageSize,
     totals,
-    workOrders: pageRows.flatMap<CompletedNoteItem>(({ id, kind, effectiveTotalCents, paidCents, activePaymentId, activePaymentMethod, activePaymentAmountCents }) => {
+    workOrders: pageRows.flatMap<CompletedNoteItem>(({ id, kind, payableNoteId, effectiveTotalCents, paidCents, activePaymentId, activePaymentMethod, activePaymentAmountCents }) => {
       if (kind === "SALE") {
         const note = saleById.get(id);
         if (!note?.quote) return [];
@@ -503,7 +505,8 @@ export async function listCompletedWorkOrders(input: ListCompletedWorkOrdersInpu
       const effectiveTotal = effectiveTotalCents == null ? Number(wo.quote.totalCents) : Number(effectiveTotalCents);
       return [{
         ...serialized,
-        payableNoteId: id,
+        // Legacy completed WORK may have no payable note.
+        payableNoteId: payableNoteId ?? null,
         kind: "WORK" as const,
         quote: {
           ...quote,

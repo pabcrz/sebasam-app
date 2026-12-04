@@ -9,7 +9,7 @@ import {
   StatTile,
 } from "@/components/ui";
 import { WorkOrderCompletedList } from "@/features/work-orders/components/work-order-completed-list";
-import { recordPaymentAction } from "@/features/payments/actions";
+import { recordPayableNotePaymentAction, recordPaymentAction } from "@/features/payments/actions";
 import {
   archiveCompletedNote,
   correctCompletedWorkQuoteFromWorkspace,
@@ -51,7 +51,7 @@ export default async function NotasPage({ searchParams }: { searchParams: Promis
   ]);
   const workOrders = result?.workOrders ?? [];
   const paymentHistories = result ? await getNotePaymentHistory(workOrders.map((workOrder) => workOrder.id)) : new Map();
-  const invoicings = result ? Array.from((await getNoteInvoicing(workOrders.map((workOrder) => workOrder.payableNoteId))).values()) : [];
+  const invoicings = result ? Array.from((await getNoteInvoicing(workOrders.flatMap((workOrder) => (workOrder.payableNoteId ? [workOrder.payableNoteId] : [])))).values()) : [];
   const quoteMap = new Map(workOrders.map((wo) => [wo.quote.id, wo.quote]));
   const noteReturnTo = notasHref(filters, { operationalFilters: true });
   const selectedCustomer = filters.customerId
@@ -137,7 +137,9 @@ export default async function NotasPage({ searchParams }: { searchParams: Promis
               searchCustomersAction={searchCustomersForQuote}
               recordPaymentActions={isAdminRole(currentProfile?.profile.role) ? workOrders.map((wo) => ({
                 workOrderId: wo.id,
-                action: recordPaymentAction.bind(null, wo.id),
+                action: wo.kind === "SALE"
+                  ? recordPayableNotePaymentAction.bind(null, wo.payableNoteId)
+                  : recordPaymentAction.bind(null, wo.id),
               })) : []}
                correctWorkOrderActions={isAdminRole(currentProfile?.profile.role) ? workOrders.map((wo) => ({
                  workOrderId: wo.id,

@@ -163,8 +163,8 @@ describe("work order operational queues", () => {
   it("excludes reversed payments from completed-list totals and exposes the active payment id", async () => {
     const input = { start: new Date("2026-08-03T06:00:00Z"), end: new Date("2026-08-10T06:00:00Z"), payment: "all" as const, assignee: "all", page: 1 };
     (prisma.$queryRaw as ReturnType<typeof vi.fn>).mockResolvedValue([
-      { id: "wo-paid", effectiveTotalCents: BigInt(10_000), paidCents: BigInt(5_000), activePaymentId: "pay-active" },
-      { id: "wo-reversed", effectiveTotalCents: BigInt(8_000), paidCents: BigInt(0), activePaymentId: null },
+      { id: "wo-paid", payableNoteId: "pn-paid", effectiveTotalCents: BigInt(10_000), paidCents: BigInt(5_000), activePaymentId: "pay-active" },
+      { id: "wo-reversed", payableNoteId: null, effectiveTotalCents: BigInt(8_000), paidCents: BigInt(0), activePaymentId: null },
     ]);
     (prisma.workOrder.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([
       {
@@ -200,6 +200,9 @@ describe("work order operational queues", () => {
     expect(reversedRow?.quote.paidCents).toBe(0);
     expect(reversedRow?.quote.remainingCents).toBe(8_000);
     expect(reversedRow?.quote.activePaymentId).toBeNull();
+    expect(sql).toContain('pn.id AS "payableNoteId"');
+    expect(paidRow?.payableNoteId).toBe("pn-paid");
+    expect(reversedRow?.payableNoteId).toBeNull();
   });
 
   it("uses the active settlement total for Nota balances and hydrated payment inputs", async () => {
