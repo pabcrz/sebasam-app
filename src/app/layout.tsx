@@ -41,6 +41,7 @@ export const metadata: Metadata = {
     icon: [
       { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
       { url: "/icon.png", sizes: "32x32", type: "image/png" },
+      { url: "/brand/sebasam-favicon.svg", type: "image/svg+xml" },
     ],
     apple: "/apple-icon.png",
   },
