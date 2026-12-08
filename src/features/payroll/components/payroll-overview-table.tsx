@@ -9,11 +9,12 @@ import type { WorkerPayrollSummary } from "../domain";
 
 interface PayrollOverviewTableProps {
   workers: WorkerPayrollSummary[];
+  selectedWorkerId?: string;
   onSelectWorker: (workerId: string) => void;
 }
 
-/** One whole-row button per worker; the amount to pay sits on the right. Tapping a row opens its detail sheet. */
-export function PayrollOverviewTable({ workers, onSelectWorker }: PayrollOverviewTableProps) {
+/** One whole-row button per worker; the amount to pay sits on the right. Tapping a row shows its detail below the list. */
+export function PayrollOverviewTable({ workers, selectedWorkerId, onSelectWorker }: PayrollOverviewTableProps) {
   if (workers.length === 0) return null;
 
   return (
@@ -25,6 +26,7 @@ export function PayrollOverviewTable({ workers, onSelectWorker }: PayrollOvervie
             <ListRow
               openLabel={`Ver detalle de ${worker.displayName}`}
               onOpen={() => onSelectWorker(worker.workerId)}
+              selected={worker.workerId === selectedWorkerId}
               decision={
                 <span className="grid justify-items-end gap-0.5">
                   <span className="font-semibold tabular-nums text-[var(--color-amount)]">

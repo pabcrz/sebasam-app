@@ -578,9 +578,26 @@ html[data-font-scale="large"] {
   font-size: 118.75%; /* 19px base (1.1875rem * 16px) */
 }
 
-/* A desktop side panel (dialog.tsx marks <html>) takes 420px beside the list; the list gives that width back and keeps its 2 columns. */
+/* Pages marked `side-panel-page` keep its 420px column reserved, open or not, so opening a card never reflows the page.
+   The column always holds a quiet hint beneath the panel (z-50) and the sticky header (z-40), so a panel sliding in or out reveals it, not a gap. */
 @media (min-width: 1024px) {
-  html[data-side-panel-open] .side-panel-list {
+  main:has(.side-panel-page) {
     padding-right: 420px;
+  }
+
+  main:has(.side-panel-page)::after {
+    content: "Selecciona una tarjeta para ver su detalle" / "";
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 30;
+    display: grid;
+    place-items: center;
+    width: 420px;
+    padding: var(--space-xl);
+    border-left: 1px solid var(--color-border-light);
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    text-align: center;
   }
 }

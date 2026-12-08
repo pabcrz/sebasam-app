@@ -263,7 +263,6 @@ describe("WorkOrderCompletedList", () => {
     const noteCard = screen.getByRole("group", { name: "Ver vista previa de nota COT-001" });
     fireEvent.click(noteCard);
     expect(noteCard).toHaveAttribute("aria-current", "true");
-    expect(noteCard.parentElement).toHaveClass("side-panel-list");
     expect(screen.getByRole("heading", { name: /^COT-001/ })).toBeInTheDocument();
     expect(screen.getAllByText("Cambio de aceite")).toHaveLength(1);
     expect(screen.queryByTestId("nota-detail-dialog")).not.toBeInTheDocument();

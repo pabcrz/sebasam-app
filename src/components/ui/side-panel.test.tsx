@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as React from "react";
 import {
@@ -67,6 +67,32 @@ describe("desktop side panel (1024px and up)", () => {
     await user.keyboard("{Escape}");
 
     expect(document.documentElement).not.toHaveAttribute("data-side-panel-open");
+  });
+
+  it("slides in when it opens from nothing, and appears in place when it replaces another card's panel", () => {
+    function SwitchHarness() {
+      // The previous panel is still on screen (sliding out) when the next one mounts.
+      const [openIds, setOpenIds] = React.useState<Array<"a" | "b">>(["a"]);
+      return (
+        <>
+          <button type="button" onClick={() => setOpenIds(["a", "b"])}>Otra tarjeta</button>
+          {(["a", "b"] as const).map((id) => (
+            <Sheet key={id} open={openIds.includes(id)}>
+              <DialogContent variant="sheet" aria-describedby={undefined}>
+                <DialogTitle>{`Panel ${id}`}</DialogTitle>
+              </DialogContent>
+            </Sheet>
+          ))}
+        </>
+      );
+    }
+
+    render(<SwitchHarness />);
+    expect(screen.getByRole("dialog", { name: "Panel a" })).toHaveAttribute("data-slide");
+
+    fireEvent.click(screen.getByRole("button", { name: "Otra tarjeta", hidden: true }));
+
+    expect(screen.getByRole("dialog", { name: "Panel b" })).not.toHaveAttribute("data-slide");
   });
 
   it("does not dismiss on an outside press, so the list beside it stays usable", async () => {
