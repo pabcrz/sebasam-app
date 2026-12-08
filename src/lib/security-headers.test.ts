@@ -19,10 +19,18 @@ describe("buildContentSecurityPolicy", () => {
     expect(script).not.toContain("unsafe-eval");
   });
 
-  it("blocks framing, plugins and foreign base/form targets, and keeps the service worker working", () => {
+  it("allows framing only by the same origin, blocks plugins and foreign base/form targets, and keeps the service worker working", () => {
     const rules = buildContentSecurityPolicy(base).split("; ");
-    for (const rule of ["frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "worker-src 'self'", "upgrade-insecure-requests"]) {
+    for (const rule of ["frame-ancestors 'self'", "frame-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "worker-src 'self'", "upgrade-insecure-requests"]) {
       expect(rules).toContain(rule);
+    }
+  });
+
+  it("never lets a foreign origin frame the app or be framed by it, in any environment", () => {
+    for (const isDevelopment of [false, true]) {
+      const csp = buildContentSecurityPolicy({ ...base, isDevelopment });
+      expect(directive(csp, "frame-ancestors")).toBe("frame-ancestors 'self'");
+      expect(directive(csp, "frame-src")).toBe("frame-src 'self'");
     }
   });
 
@@ -45,7 +53,7 @@ describe("buildContentSecurityPolicy", () => {
         if (rule.includes("'none'")) expect(rule.split(" ")).toHaveLength(2);
       }
     }
-    expect(directive(buildContentSecurityPolicy({ ...base, isPreview: true }), "frame-src")).toBe("frame-src https://vercel.live");
+    expect(directive(buildContentSecurityPolicy({ ...base, isPreview: true }), "frame-src")).toBe("frame-src 'self' https://vercel.live");
   });
 });
 

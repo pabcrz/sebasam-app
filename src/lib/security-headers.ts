@@ -23,12 +23,12 @@ export function buildContentSecurityPolicy({ nonce, scriptHashes, isDevelopment,
     `img-src 'self' data: blob:${live}`,
     `font-src 'self' data:${live}`,
     `connect-src 'self'${isDevelopment ? " ws: wss:" : ""}${live}${isPreview ? " wss://ws-us3.pusher.com" : ""}`,
-    // "'none'" must be the only source in the directive, so previews replace it instead of extending it.
-    isPreview ? "frame-src https://vercel.live" : "frame-src 'none'",
+    // Same-origin frames: the admin prints documents through a hidden iframe (print-document.ts).
+    `frame-src 'self'${live}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    "frame-ancestors 'self'",
     "manifest-src 'self'",
     // Without this the service worker falls back to script-src, where 'strict-dynamic' ignores 'self'.
     "worker-src 'self'",
