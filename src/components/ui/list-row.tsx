@@ -19,6 +19,8 @@ export interface ListRowProps {
   chevron?: boolean;
   /** Inside a shared surface (one list with dividers): no card fill, radius or shadow. */
   flat?: boolean;
+  /** The row whose detail is showing: same mark as a selected EntityCard. */
+  selected?: boolean;
   className?: string;
 }
 
@@ -34,8 +36,12 @@ const flatSurfaceClassName = "hover:bg-[var(--color-surface-muted)]";
  * Whole-row target for lists (clients, workers, users). The left content names
  * the row; the right side shows the figure that decides. Shadow only, no border.
  */
-export function ListRow({ openLabel, onOpen, href, children, decision, chevron = true, flat = false, className }: ListRowProps) {
-  const rowClassName = cn(rowBaseClassName, flat ? flatSurfaceClassName : cardSurfaceClassName);
+export function ListRow({ openLabel, onOpen, href, children, decision, chevron = true, flat = false, selected = false, className }: ListRowProps) {
+  const rowClassName = cn(
+    rowBaseClassName,
+    flat ? flatSurfaceClassName : cardSurfaceClassName,
+    selected && "shadow-[var(--shadow-card-hover),0_0_0_2px_color-mix(in_srgb,var(--color-amount)_55%,transparent)] hover:shadow-[var(--shadow-card-hover),0_0_0_2px_color-mix(in_srgb,var(--color-amount)_55%,transparent)]",
+  );
 
   const content = (
     <>
@@ -56,7 +62,7 @@ export function ListRow({ openLabel, onOpen, href, children, decision, chevron =
   }
 
   return (
-    <button type="button" aria-label={openLabel} onClick={onOpen} className={cn(rowClassName, className)}>
+    <button type="button" aria-label={openLabel} aria-current={selected ? "true" : undefined} onClick={onOpen} className={cn(rowClassName, className)}>
       {content}
     </button>
   );

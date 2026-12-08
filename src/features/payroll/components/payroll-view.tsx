@@ -2,17 +2,7 @@
 
 import * as React from "react";
 import { Icon } from "@/components/ui/icon";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  DialogDescription,
-  DialogMobileBody,
-  DialogMobileContent,
-  DialogMobileFooter,
-  DialogMobileHeader,
-  DialogTitle,
-  Sheet,
-} from "@/components/ui/dialog";
 import type { WeeklyPayrollReport, WorkerPayrollSummary } from "../domain";
 import type { ParsedPayrollParams } from "../period";
 import { PayrollPeriodNav } from "./payroll-period-nav";
@@ -33,14 +23,16 @@ interface PayrollViewProps {
 
 export function PayrollView({ report, period, role = "SUPER_ADMIN" }: PayrollViewProps) {
   const isAdmin = role === "ADMIN";
-  // The id stays set while the sheet closes, so its content does not blank out during the exit.
-  const [detailWorkerId, setDetailWorkerId] = React.useState<string | null>(null);
-  const [isDetailOpen, setIsDetailOpen] = React.useState(false);
+  const [selectedWorkerId, setSelectedWorkerId] = React.useState<string | null>(null);
   const [isSigningSheetOpen, setIsSigningSheetOpen] = React.useState(false);
   const [envelopeWorker, setEnvelopeWorker] = React.useState<WorkerPayrollSummary | null>(null);
   const fixedPayHelpers = report.fixedPayHelpers ?? [];
   const hasPayrollEntries = report.workers.length > 0 || fixedPayHelpers.length > 0;
-  const detailWorker = report.workers.find((worker) => worker.workerId === detailWorkerId) ?? null;
+  // The first worker shows until another is chosen, also after a period change drops the chosen one.
+  const activeWorkerId =
+    selectedWorkerId && report.workers.some((worker) => worker.workerId === selectedWorkerId)
+      ? selectedWorkerId
+      : (report.workers[0]?.workerId ?? "");
 
   return (
     <div className="min-w-0 max-w-full space-y-4 sm:space-y-6">
@@ -73,14 +65,21 @@ export function PayrollView({ report, period, role = "SUPER_ADMIN" }: PayrollVie
           {report.workers.length > 0 && (
             <PayrollOverviewTable
               workers={report.workers}
-              onSelectWorker={(workerId) => {
-                setDetailWorkerId(workerId);
-                setIsDetailOpen(true);
-              }}
+              selectedWorkerId={activeWorkerId}
+              onSelectWorker={setSelectedWorkerId}
             />
           )}
 
           <FixedPayHelperTable helpers={fixedPayHelpers} weekStart={period.anchor} readOnly={isAdmin} />
+
+          {report.workers.length > 0 && (
+            <PayrollWorkerDetail
+              workers={report.workers}
+              selectedWorkerId={activeWorkerId}
+              onOpenEnvelope={isAdmin ? undefined : setEnvelopeWorker}
+              readOnly={isAdmin}
+            />
+          )}
         </div>
       ) : (
         <Card className="p-8 sm:p-12 text-center">
@@ -97,47 +96,6 @@ export function PayrollView({ report, period, role = "SUPER_ADMIN" }: PayrollVie
           </CardContent>
         </Card>
       )}
-
-      {/* Sheet: detalle de mano de obra del trabajador */}
-      <Sheet open={isDetailOpen} onOpenChange={setIsDetailOpen}>
-        <DialogMobileContent variant="sheet">
-          {detailWorker ? (
-            <>
-              <DialogMobileHeader>
-                <DialogTitle>{detailWorker.displayName}</DialogTitle>
-                <DialogDescription>
-                  Mano de obra · {detailWorker.completedOrderCount}{" "}
-                  {detailWorker.completedOrderCount === 1 ? "orden" : "órdenes"}
-                </DialogDescription>
-              </DialogMobileHeader>
-              <DialogMobileBody>
-                <PayrollWorkerDetail
-                  workers={report.workers}
-                  selectedWorkerId={detailWorker.workerId}
-                  readOnly={isAdmin}
-                />
-              </DialogMobileBody>
-              {!isAdmin ? (
-                <DialogMobileFooter>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="lg"
-                    onClick={() => {
-                      setIsDetailOpen(false);
-                      setEnvelopeWorker(detailWorker);
-                    }}
-                    className="gap-1.5"
-                  >
-                    <Icon name="mail" className="h-4 w-4" aria-hidden="true" />
-                    Recibo de Nómina
-                  </Button>
-                </DialogMobileFooter>
-              ) : null}
-            </>
-          ) : null}
-        </DialogMobileContent>
-      </Sheet>
 
       {/* Modal: Hoja de Firmas Confidencial */}
       {!isAdmin && (
