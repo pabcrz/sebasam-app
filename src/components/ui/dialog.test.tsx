@@ -364,6 +364,15 @@ describe("DialogContent", () => {
       expect(keys).toHaveLength(1);
     });
 
+    it("does not push history state while the dialog is closed", () => {
+      const pushStateSpy = vi.spyOn(window.history, "pushState");
+
+      render(<SimpleTestDialog />);
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(pushStateSpy).not.toHaveBeenCalled();
+    });
+
     it("does not push history state or register dismiss when disablePlatformDismiss is true", async () => {
       const pushStateSpy = vi.spyOn(window.history, "pushState");
 

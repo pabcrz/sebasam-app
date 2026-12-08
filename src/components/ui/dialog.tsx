@@ -204,6 +204,11 @@ export function useDialogPlatformDismiss(
   }, [contentRef, enabled]);
 }
 
+function PlatformDismiss({ contentRef, enabled }: { contentRef: React.RefObject<HTMLElement | null>; enabled: boolean }) {
+  useDialogPlatformDismiss(contentRef, enabled);
+  return null;
+}
+
 /**
  * `dialog` is the centered shape (default). `sheet` is one shape that changes
  * by width: a bottom sheet below 768px, a 420px right panel from 768px that is
@@ -254,8 +259,6 @@ export const DialogContent = React.forwardRef<
       },
       [ref],
     );
-
-    useDialogPlatformDismiss(localRef, !disablePlatformDismiss);
 
     const pointerDownOutsideEventRef = React.useRef<PointerEvent | null>(null);
     const pointerDownOutsideGuard = React.useMemo<DialogPointerDownOutsideGuard>(
@@ -320,6 +323,8 @@ export const DialogContent = React.forwardRef<
             }}
             {...props}
           >
+            {/* Rendered inside Content so it mounts only while the dialog is open. */}
+            <PlatformDismiss contentRef={localRef} enabled={!disablePlatformDismiss} />
             {isSheet ? <SidePanelMarker /> : null}
             {isSheet ? (
               <div
