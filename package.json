@@ -4,6 +4,7 @@
   "private": true,
   "packageManager": "pnpm@10.28.2",
   "scripts": {
+    "brand:use": "node scripts/brand.mjs",
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
