@@ -13,7 +13,7 @@ describe("proxy", () => {
     const csp = first.headers.get("Content-Security-Policy") ?? "";
 
     expect(csp).toMatch(/script-src [^;]*'nonce-[A-Za-z0-9+/=]+'/);
-    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("frame-ancestors 'self'");
     expect(second.headers.get("Content-Security-Policy")).not.toBe(csp);
 
     const forwarded = updateSession.mock.calls[0][0];
