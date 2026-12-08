@@ -194,6 +194,40 @@ describe("WorkOrderCompletedList", () => {
     expect(screen.getByRole("button", { name: "Registrar pago para COT-001" })).toBeInTheDocument();
   });
 
+  it("shows the invoices of a note in its detail and offers the pending ones when paying", () => {
+    const note = { ...workOrder, payableNoteId: "pn-1" } as unknown as CompletedListProps["workOrders"][number];
+    const invoicing = {
+      payableNoteId: "pn-1",
+      noteTotalCents: 10000,
+      hasTax: true,
+      requiresInvoice: true,
+      invoicedCents: 10000,
+      toInvoice: false,
+      warnings: [],
+      invoices: [
+        { id: "inv-1", uuid: "U1", series: "A", folio: "10", issuedAt: new Date("2026-11-01T00:00:00Z"), linkCents: 4000, totalCents: 4000, withheldCents: 0, cancelledAt: null, paymentMethod: "PUE" as const, hasPdf: false, coveredCents: 4000, pendingCents: 0, status: "PAID" as const },
+        { id: "inv-2", uuid: "U2", series: "A", folio: "11", issuedAt: new Date("2026-11-02T00:00:00Z"), linkCents: 6000, totalCents: 6000, withheldCents: 0, cancelledAt: null, paymentMethod: "PUE" as const, hasPdf: false, coveredCents: 0, pendingCents: 6000, status: "PENDING" as const },
+      ],
+    };
+    render(
+      <WorkOrderCompletedList
+        workOrders={[note]}
+        shareAction={vi.fn()}
+        invoicings={[invoicing]}
+        recordPaymentActions={[{ workOrderId: note.id, action: vi.fn() }]}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Registrar pago" }));
+    expect(screen.getByRole("heading", { name: "Facturas" })).toBeInTheDocument();
+    expect(screen.getByRole("listitem", { name: "Factura A-11" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Registrar pago para COT-001" }));
+    const options = screen.getAllByRole("option").map((option) => option.textContent);
+    expect(options).toContain("A-11 · $60.00 por cobrar");
+    expect(options.some((text) => text?.startsWith("A-10"))).toBe(false);
+  });
+
   it("keeps the required three actions visible on every note card", () => {
     render(
       <WorkOrderCompletedList
@@ -229,7 +263,6 @@ describe("WorkOrderCompletedList", () => {
     const noteCard = screen.getByRole("group", { name: "Ver vista previa de nota COT-001" });
     fireEvent.click(noteCard);
     expect(noteCard).toHaveAttribute("aria-current", "true");
-    expect(noteCard.parentElement).toHaveClass("side-panel-list");
     expect(screen.getByRole("heading", { name: /^COT-001/ })).toBeInTheDocument();
     expect(screen.getAllByText("Cambio de aceite")).toHaveLength(1);
     expect(screen.queryByTestId("nota-detail-dialog")).not.toBeInTheDocument();

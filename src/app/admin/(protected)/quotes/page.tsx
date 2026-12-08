@@ -80,7 +80,7 @@ export default async function QuotesPage({ searchParams }: QuotesPageProps) {
   const eligiblePaymentRequestBankAccounts = filterPaymentRequestDialogBankAccounts(paymentSettings.bankAccounts);
 
   return (
-    <section className="mx-auto grid w-full max-w-6xl gap-4 px-4 py-6 md:gap-6 md:px-6 md:py-10">
+    <section className="side-panel-page mx-auto grid w-full max-w-6xl gap-4 px-4 py-6 md:gap-6 md:px-6 md:py-10">
       <PageHeader
         title="Cotizaciones"
         noWrap
@@ -109,7 +109,7 @@ export default async function QuotesPage({ searchParams }: QuotesPageProps) {
         <QuoteFilters filters={filters} customers={customers} statusCounts={statusCounts} countResultsAction={countQuotesForFilters} />
 
       <CardPanelProvider>
-      <div className="side-panel-list grid gap-3 lg:auto-rows-fr lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+      <div className="grid gap-3 lg:auto-rows-fr lg:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]">
         {quotes.map((quote) => (
           <QuoteListCard
             key={quote.id}

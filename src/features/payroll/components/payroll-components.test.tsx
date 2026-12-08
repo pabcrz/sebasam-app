@@ -719,7 +719,7 @@ describe("Payroll UI Components", () => {
     }
   });
 
-  describe("Payroll worker sheet and unassigned card", () => {
+  describe("Payroll worker detail and unassigned card", () => {
     const weeklyPeriod: ParsedPayrollParams = {
       mode: "weekly",
       anchor: "2026-08-17",
@@ -747,38 +747,40 @@ describe("Payroll UI Components", () => {
       unassignedOrders: [],
     };
 
-    it("opens a worker row as a sheet whose only footer action is the receipt", () => {
+    it("shows the first worker's detail below the list by default, with its row marked and no sheet", () => {
       render(<PayrollView report={weeklyReport} period={weeklyPeriod} />);
 
-      fireEvent.click(screen.getByRole("button", { name: "Ver detalle de Maestro Pedro" }));
-
-      const sheet = screen.getByRole("dialog");
-      expect(sheet).toHaveAttribute("data-dialog-variant", "sheet");
-      expect(within(sheet).getByRole("heading", { name: "Maestro Pedro" })).toBeInTheDocument();
-      const footer = sheet.querySelector("[data-dialog-footer]") as HTMLElement;
-      expect(within(footer).getAllByRole("button")).toHaveLength(1);
-      expect(within(footer).getByRole("button", { name: /recibo de nómina/i })).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Mano de obra - Maestro Pedro" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Ver detalle de Maestro Pedro" })).toHaveAttribute("aria-current", "true");
+      expect(screen.getByRole("button", { name: "Ver detalle de Maestro Juan" })).not.toHaveAttribute("aria-current");
     });
 
-    it("closes the worker sheet before the receipt opens, so only one dialog is visible", () => {
+    it("switches the inline detail to the row that is chosen", () => {
       render(<PayrollView report={weeklyReport} period={weeklyPeriod} />);
 
-      fireEvent.click(screen.getByRole("button", { name: "Ver detalle de Maestro Pedro" }));
+      fireEvent.click(screen.getByRole("button", { name: "Ver detalle de Maestro Juan" }));
+
+      expect(screen.getByRole("heading", { name: "Mano de obra - Maestro Juan" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Ver detalle de Maestro Juan" })).toHaveAttribute("aria-current", "true");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("opens only the receipt dialog from the inline detail", () => {
+      render(<PayrollView report={weeklyReport} period={weeklyPeriod} />);
+
       fireEvent.click(screen.getByRole("button", { name: /recibo de nómina/i }));
 
       expect(screen.getAllByRole("dialog")).toHaveLength(1);
       expect(screen.getByText(/Recibo de Nómina - Maestro Pedro/i)).toBeInTheDocument();
     });
 
-    it("keeps the ADMIN worker sheet read-only, with no receipt, no footer and no base adjustment", () => {
+    it("keeps the ADMIN worker detail read-only, with no receipt and no base adjustment", () => {
       render(<PayrollView report={weeklyReport} period={weeklyPeriod} role="ADMIN" />);
 
-      fireEvent.click(screen.getByRole("button", { name: "Ver detalle de Maestro Pedro" }));
-
-      const sheet = screen.getByRole("dialog");
-      expect(within(sheet).queryByRole("button", { name: /recibo de nómina/i })).not.toBeInTheDocument();
-      expect(within(sheet).queryByRole("button", { name: /ajustar/i })).not.toBeInTheDocument();
-      expect(sheet.querySelector("[data-dialog-footer]")).toBeNull();
+      expect(screen.getByRole("heading", { name: "Mano de obra - Maestro Pedro" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /recibo de nómina/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /ajustar/i })).not.toBeInTheDocument();
     });
 
     it("renders the unassigned-orders card as a tinted surface without a border", () => {

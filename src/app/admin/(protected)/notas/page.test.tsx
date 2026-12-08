@@ -34,8 +34,10 @@ vi.mock("@/features/quotes/components/quote-builder-dialog", () => ({
   },
 }));
 vi.mock("@/features/payments/queries", () => ({ getNotePaymentHistory: vi.fn().mockResolvedValue(new Map()) }));
+vi.mock("@/features/invoices/queries", () => ({ getNoteInvoicing: vi.fn().mockResolvedValue(new Map()) }));
 vi.mock("@/features/quotes/actions", () => ({ archiveCompletedNote: vi.fn(), correctCompletedWorkQuoteFromWorkspace: vi.fn(), getOrCreateSharedQuoteAction: vi.fn(), revokeNoteCanonicalLinkAction: vi.fn() }));
 import { getNotePaymentHistory } from "@/features/payments/queries";
+import { getNoteInvoicing } from "@/features/invoices/queries";
 import { getCurrentProfile, isAdminRole } from "@/lib/auth/session";
 import { WorkOrderCompletedList } from "@/features/work-orders/components/work-order-completed-list";
 import { parseNotasParams } from "@/features/work-orders/notas-period";
@@ -50,7 +52,7 @@ const raw = {
   showArchived: "true", showCancelled: "true", page: "2",
 };
 const totals = { totalPendingCents: 250_000, totalOverdueCents: 50_000, totalPaidCents: 150_000 };
-const items = [{ id: "work-1", quote: { id: "quote-1", totalCents: 10000, hasRevocablePublicLink: true } }, { id: "sale-1", quote: { id: "quote-sale", totalCents: 20000, hasRevocablePublicLink: false } }];
+const items = [{ id: "work-1", payableNoteId: "pn-work-1", quote: { id: "quote-1", totalCents: 10000, hasRevocablePublicLink: true } }, { id: "sale-1", payableNoteId: "pn-sale-1", quote: { id: "quote-sale", totalCents: 20000, hasRevocablePublicLink: false } }];
 function urlValues(href: string) { return Object.fromEntries(new URL(href, "http://fixture").searchParams); }
 import { createDirectOperationFromWorkspace } from "@/features/work-orders/actions";
 import NotasPage from "./page";
@@ -59,6 +61,7 @@ describe("NotasPage", () => {
     vi.clearAllMocks();
     listCompletedWorkOrders.mockResolvedValue({ workOrders: [], page: 1, hasNextPage: false, totals });
     vi.mocked(getNotePaymentHistory).mockResolvedValue(new Map());
+    vi.mocked(getNoteInvoicing).mockResolvedValue(new Map());
     vi.mocked(isAdminRole).mockReturnValue(false);
   });
   it("renders the workspace without a redundant page header card and with Nueva nota trigger", async () => {
@@ -108,6 +111,7 @@ describe("NotasPage", () => {
     render(await NotasPage({ searchParams: Promise.resolve(raw) }));
     expect(listCompletedWorkOrders).toHaveBeenCalledExactlyOnceWith(parseNotasParams(raw, undefined, { operationalFilters: true }), { operationalFilters: true });
     expect(getNotePaymentHistory).toHaveBeenCalledExactlyOnceWith(["work-1", "sale-1"]);
+    expect(getNoteInvoicing).toHaveBeenCalledExactlyOnceWith(["pn-work-1", "pn-sale-1"]);
     expect(screen.getByText("Concepto: aceite")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Parciales" })).toHaveAttribute("aria-pressed", "true");
     const { page: ignoredPage, ...firstPage } = raw;
@@ -158,6 +162,7 @@ describe("NotasPage", () => {
     expect(screen.queryByText(/No hay notas/)).not.toBeInTheDocument();
     expect(listCompletedWorkOrders).not.toHaveBeenCalled();
     expect(getNotePaymentHistory).not.toHaveBeenCalled();
+    expect(getNoteInvoicing).not.toHaveBeenCalled();
     expect(WorkOrderCompletedList).not.toHaveBeenCalled();
     view.rerender(await NotasPage({ searchParams: Promise.resolve({ ...raw, dateFrom: "2026-10-01", concept: "nuevo rango" }) }));
     expect(screen.getByLabelText("Desde")).toHaveValue("2026-10-01");

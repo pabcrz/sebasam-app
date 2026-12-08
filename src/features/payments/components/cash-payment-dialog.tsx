@@ -71,8 +71,12 @@ export function PaymentBalanceSummary({
   );
 }
 
+export type PayableInvoiceOption = { id: string; label: string; pendingCents: number };
+
 export interface CashPaymentDialogProps {
-  action: (amount: string, operationKey: string, method: string) => Promise<PaymentResult>;
+  action: (amount: string, operationKey: string, method: string, invoiceId?: string) => Promise<PaymentResult>;
+  /** Invoices of the note that still have a balance; when present the person may say which one this payment is for. */
+  invoices?: PayableInvoiceOption[];
   quoteNumber: string;
   totalCents: number;
   paidCents: number;
@@ -122,12 +126,14 @@ export function CashPaymentDialog({
   customerName = "Cliente",
   receiptEnabled = false,
   allowedMethods = PAYMENT_METHODS.map(([value]) => value),
+  invoices = [],
 }: CashPaymentDialogProps) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const [amount, setAmount] = React.useState("");
   const [method, setMethod] = React.useState("CASH");
+  const [invoiceId, setInvoiceId] = React.useState("");
   const [summary, setSummary] = React.useState({ paidCents, remainingCents });
   const [amountError, setAmountError] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -158,7 +164,10 @@ export function CashPaymentDialog({
     setIsLoading(true);
 
     try {
-      const result = await action(amount, operationKey, method);
+      const result = invoiceId
+        ? await action(amount, operationKey, method, invoiceId)
+        : await action(amount, operationKey, method);
+      setInvoiceId("");
       setSuccess(
         `Pago por ${PAYMENT_METHOD_LABELS[method] ?? method} registrado por ${formatCents(result.payment.amountCents)}.`,
       );
@@ -190,7 +199,8 @@ export function CashPaymentDialog({
 
   function handleOpen() {
     setOpen(true);
-    setAmount("");
+    setInvoiceId("");
+    setAmount(invoices.length > 0 ? centsToInput(summary.remainingCents) : "");
     setError(null);
     setAmountError(null);
     setSuccess(null);
@@ -198,6 +208,12 @@ export function CashPaymentDialog({
     setReceiptError(null);
     setReceiptStatus(null);
     setOperationKey(crypto.randomUUID());
+  }
+
+  function handleInvoiceChange(id: string) {
+    setInvoiceId(id);
+    const invoice = invoices.find((candidate) => candidate.id === id);
+    handleAmountChange(centsToInput(invoice ? Math.min(invoice.pendingCents, summary.remainingCents) : summary.remainingCents));
   }
 
   function handleAmountChange(value: string) {
@@ -291,6 +307,29 @@ export function CashPaymentDialog({
                 ))}
               </select>
             </label>
+
+            {invoices.length > 0 ? (
+              <label
+                className="grid gap-2 text-sm font-medium text-[var(--color-text-main)]"
+                htmlFor={`payment-invoice-${quoteNumber}`}
+              >
+                Aplicar a
+                <select
+                  id={`payment-invoice-${quoteNumber}`}
+                  value={invoiceId}
+                  onChange={(e) => handleInvoiceChange(e.target.value)}
+                  disabled={isLoading}
+                  className="flex h-10 w-full rounded-[var(--radius-sm)] border border-[var(--color-border-input)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--color-ring)] focus:ring-offset-2 disabled:opacity-50"
+                >
+                  <option value="">Automático: la más antigua</option>
+                  {invoices.map((invoice) => (
+                    <option key={invoice.id} value={invoice.id}>
+                      {`${invoice.label} · ${formatCents(invoice.pendingCents)} por cobrar`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
 
             <label
               className="grid gap-2 text-sm font-medium text-[var(--color-text-main)]"

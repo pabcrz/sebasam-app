@@ -24,13 +24,15 @@ import { updatePayrollItemBase } from "../actions";
 interface PayrollWorkerDetailProps {
   workers: WorkerPayrollSummary[];
   selectedWorkerId: string;
+  onOpenEnvelope?: (worker: WorkerPayrollSummary) => void;
   readOnly?: boolean;
 }
 
-/** Body of the worker sheet: the total and the work orders. The sheet owns the title and the receipt action. */
+/** Detail of the selected worker below the list: title, receipt action, total and the work orders. */
 export function PayrollWorkerDetail({
   workers,
   selectedWorkerId,
+  onOpenEnvelope,
   readOnly = false,
 }: PayrollWorkerDetailProps) {
   const activeWorker = workers.find((w) => w.workerId === selectedWorkerId) || workers[0];
@@ -38,12 +40,25 @@ export function PayrollWorkerDetail({
   if (!activeWorker) return null;
 
   return (
-    <div className="grid min-w-0 gap-3">
-      <p className="text-sm font-semibold tabular-nums text-[var(--color-amount)]">
-        Total: {formatCents(activeWorker.totalCommissionCents)}
-      </p>
+    <section className="grid min-w-0 gap-3" aria-labelledby="payroll-worker-detail-heading">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <h2 id="payroll-worker-detail-heading" className="text-sm font-semibold text-[var(--color-text-main)] sm:text-base">
+          Mano de obra - {activeWorker.displayName}
+        </h2>
+        <div className="flex items-center gap-3">
+          {onOpenEnvelope ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => onOpenEnvelope(activeWorker)} className="gap-1.5">
+              <Icon name="mail" className="h-4 w-4" aria-hidden="true" />
+              Recibo de Nómina
+            </Button>
+          ) : null}
+          <p className="text-sm font-semibold tabular-nums text-[var(--color-amount)]">
+            Total: {formatCents(activeWorker.totalCommissionCents)}
+          </p>
+        </div>
+      </div>
 
-      {/* Accordion List of Work Orders: a bordered surface, no shadow, inside the sheet */}
+      {/* Accordion List of Work Orders: a bordered surface, no shadow */}
       <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-light)]">
         <div className="divide-y-2 divide-[var(--color-border-light)]/80">
           {activeWorker.workOrders.map((order) => (
@@ -59,7 +74,7 @@ export function PayrollWorkerDetail({
           ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 

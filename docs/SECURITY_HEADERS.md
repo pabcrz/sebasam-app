@@ -14,7 +14,7 @@ Dónde vive cada cabecera y por qué.
 
 - Los scripts se permiten solo con el nonce de la petición o por hash (los dos scripts inline que fijan tema y tamaño de letra antes de pintar, en `src/lib/inline-scripts.ts`). Con `'strict-dynamic'` esos scripts pueden cargar sus propios chunks. No hay `'unsafe-inline'` en `script-src`.
 - `style-src` conserva `'unsafe-inline'` porque Next.js y `next/font` inyectan `<style>` en línea. Es el único `unsafe-inline` y no ejecuta código.
-- `frame-ancestors 'none'`: nadie puede incrustar la app. Si un flujo legítimo lo requiere, documenta la excepción aquí.
+- `frame-ancestors 'self'` y `frame-src 'self'`: solo la propia app puede incrustar sus páginas. Es necesario para imprimir/guardar PDF desde el admin, que renderiza el documento en un iframe oculto del mismo origen. Ningún sitio externo puede incrustarla.
 - `worker-src 'self'` es necesario para el service worker: sin él cae a `script-src`, donde `'strict-dynamic'` ignora `'self'`.
 - Desarrollo añade `'unsafe-eval'` y websockets (HMR). Las previews de Vercel añaden `https://vercel.live` (barra de comentarios); producción no.
 - Si agregas un script en línea nuevo, muévelo a `src/lib/inline-scripts.ts` y agrégalo a `getInlineScriptHashes`; si no, el navegador lo bloqueará.
