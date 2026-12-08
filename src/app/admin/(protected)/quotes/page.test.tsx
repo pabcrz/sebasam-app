@@ -92,15 +92,15 @@ describe("QuotesPage", () => {
     )).toBe(false);
   });
 
-  it("uses equal-height quote cards in a two-column grid on desktop only", async () => {
+  it("uses equal-height quote cards in a grid that fits the space beside the side panel on desktop", async () => {
     render(await QuotesPage({ searchParams: Promise.resolve({}) }));
 
     expect(screen.getByText("No se encontraron cotizaciones.").parentElement?.parentElement).toHaveClass(
       "grid",
       "lg:auto-rows-fr",
-      "lg:grid-cols-[repeat(2,minmax(0,1fr))]",
-      "side-panel-list",
+      "lg:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]",
     );
+    expect(screen.getByRole("heading", { level: 1, name: "Cotizaciones" }).closest(".side-panel-page")).not.toBeNull();
   });
 });
 

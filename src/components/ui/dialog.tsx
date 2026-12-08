@@ -35,7 +35,7 @@ let mountedDesktopSidePanels = 0;
 
 /**
  * Marks <html> while a desktop side panel is mounted, so the lists beside it
- * reserve the panel's width (`.side-panel-list` in globals.css).
+ * reserve its width (`.side-panel-page` in globals.css).
  */
 function SidePanelMarker() {
   const isDesktop = useIsDesktopViewport();
@@ -220,9 +220,9 @@ export type DialogVariant = "dialog" | "sheet";
 const dialogShapeClassName =
   "left-[50%] top-[50%] translate-x-[-50%] translate-y-[-50%] max-h-[calc(100dvh_-_2rem)] w-[calc(100vw_-_2rem)] overflow-y-auto rounded-[var(--radius-lg)] p-[var(--space-lg)] shadow-[var(--shadow-dialog)] gap-[var(--space-md)]";
 
-/* Rows: fixed header, the body takes the rest (min-h-0 lets it scroll), fixed footer. Mobile slides up; the desktop panel keeps its own direction. */
+/* Rows: fixed header, the body takes the rest (min-h-0 lets it scroll), fixed footer. Mobile slides up; from 768px the panel slides in from the right and back out. */
 const sheetShapeClassName =
-  "inset-x-0 bottom-0 top-auto w-full min-w-0 grid-cols-[minmax(0,1fr)] max-w-none max-h-[calc(100dvh_-_var(--space-xl))] grid-rows-[auto_minmax(0,1fr)_auto] translate-x-0 translate-y-0 gap-0 rounded-t-[var(--radius-sheet)] rounded-b-none p-0 shadow-[var(--shadow-md)] max-md:data-[state=open]:animate-bottom-sheet md:inset-y-0 md:left-auto md:right-0 md:top-0 md:bottom-0 md:h-dvh md:max-h-none md:w-[420px] md:max-w-[420px] md:rounded-l-[var(--radius-sheet)] md:rounded-r-none md:rounded-t-none";
+  "inset-x-0 bottom-0 top-auto w-full min-w-0 grid-cols-[minmax(0,1fr)] max-w-none max-h-[calc(100dvh_-_var(--space-xl))] grid-rows-[auto_minmax(0,1fr)_auto] translate-x-0 translate-y-0 gap-0 rounded-t-[var(--radius-sheet)] rounded-b-none p-0 shadow-[var(--shadow-md)] max-md:data-[state=open]:animate-bottom-sheet md:data-[slide]:data-[state=open]:animate-in md:data-[slide]:data-[state=open]:slide-in-from-right md:data-[state=closed]:animate-out md:data-[state=closed]:slide-out-to-right md:duration-[var(--motion-base)] md:ease-[var(--ease-standard)] motion-reduce:animate-none md:inset-y-0 md:left-auto md:right-0 md:top-0 md:bottom-0 md:h-dvh md:max-h-none md:w-[420px] md:max-w-[420px] md:rounded-l-[var(--radius-sheet)] md:rounded-r-none md:rounded-t-none";
 
 export interface DialogContentProps
   extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
@@ -251,6 +251,9 @@ export const DialogContent = React.forwardRef<
     const setRef = React.useCallback(
       (node: HTMLDivElement | null) => {
         localRef.current = node;
+        // Attached before paint: a side panel slides in only when it opens from nothing. One that replaces
+        // another card's panel (still counted until its marker unmounts) appears in place, so switching does not slide.
+        node?.toggleAttribute("data-slide", mountedDesktopSidePanels === 0);
         if (typeof ref === "function") {
           ref(node);
         } else if (ref) {

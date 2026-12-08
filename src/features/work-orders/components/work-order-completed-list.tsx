@@ -303,7 +303,7 @@ export function WorkOrderCompletedList({
 
   return (
     <CardPanelProvider>
-      <div className="side-panel-list grid gap-3 lg:auto-rows-fr lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+      <div className="grid gap-3 lg:auto-rows-fr lg:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]">
         {workOrders.map((wo) => (
           <CompletedNoteCard
             key={wo.id}

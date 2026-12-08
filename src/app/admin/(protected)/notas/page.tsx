@@ -59,7 +59,7 @@ export default async function NotasPage({ searchParams }: { searchParams: Promis
     : null;
 
   return (
-    <section className="mx-auto grid w-full max-w-6xl gap-4 px-4 py-6 md:gap-6 md:px-6 md:py-10">
+    <section className="side-panel-page mx-auto grid w-full max-w-6xl gap-4 px-4 py-6 md:gap-6 md:px-6 md:py-10">
       <PageHeader
         title="Notas"
         subtitle="Trabajo y venta"

@@ -67,7 +67,7 @@ export default async function WorkOrdersPage({ searchParams }: {
   const quoteMap = new Map(activeQuotes.map((q) => [q.id, q]));
 
   return (
-    <section className="mx-auto grid w-full max-w-6xl gap-4 px-4 py-6 md:gap-6 md:px-6 md:py-10">
+    <section className="side-panel-page mx-auto grid w-full max-w-6xl gap-4 px-4 py-6 md:gap-6 md:px-6 md:py-10">
       <PageHeader
         title="Trabajos"
         subtitle={`${countLabel(activeCount, "activo", "activos")} · ${countLabel(completedCount, "completado", "completados")}`}
