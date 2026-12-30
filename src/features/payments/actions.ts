@@ -71,6 +71,9 @@ export async function recordPayableNotePaymentAction(
   const paymentMethod = Object.values(PaymentMethod).includes(method as PaymentMethod)
     ? (method as PaymentMethod)
     : PaymentMethod.CASH;
+  if (paymentMethod !== PaymentMethod.CASH && paymentMethod !== PaymentMethod.TRANSFER) {
+    throw new Error("Las notas solo admiten pagos en efectivo o transferencia.");
+  }
   const result = await recordPayableNotePayment({
     payableNoteId,
     amountCents,
