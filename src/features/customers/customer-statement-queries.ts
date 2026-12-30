@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getPaymentSettings, type BankAccountData } from "@/features/payment-settings/domain";
 import { getCustomerCreditSummary } from "@/features/payments/domain";
 import { getEffectiveSettlementTotals } from "@/features/settlement-agreements/domain";
+import { ACTIVE_SALE_QUOTE } from "@/features/dashboard/queries";
 import { derivePaymentState, type PaymentState } from "@/features/work-orders/payment-state";
 import { calculateDefaultPaymentDueDate } from "@/features/work-orders/receivables-policy";
 import type { QuotePreviewSummary } from "@/features/quotes/components/quote-preview-dialog";
@@ -234,7 +235,7 @@ export async function getCustomerDetailedStatement(
     orderBy: [{ completedAt: "asc" }, { id: "asc" }],
     }),
     prisma.payableNote.findMany({
-      where: { kind: "SALE", status: "ISSUED", quote: { customerId } },
+      where: { kind: "SALE", status: "ISSUED", quote: { customerId, ...ACTIVE_SALE_QUOTE } },
       include: noteInclude,
     }),
     getCustomerCreditSummary(prisma, customerId),

@@ -3,6 +3,8 @@ import { render, screen, fireEvent, within, waitFor } from "@testing-library/rea
 import { CustomerStatementView } from "@/features/customers/components/customer-statement-view";
 import type { CustomerDetailedStatement } from "@/features/customers/customer-statement-queries";
 import CustomerStatementPage from "./page";
+import userEvent from "@testing-library/user-event";
+import { recordPayableNotePaymentAction, recordPaymentAction } from "@/features/payments/actions";
 
 const { printDocumentUrl, requireOperationalRoleMock, getCustomerDetailedStatementMock } = vi.hoisted(() => ({
   printDocumentUrl: vi.fn(),
@@ -169,6 +171,8 @@ describe("CustomerStatementView", () => {
   });
 
   it("lets an admin charge a sale note, which has no work order", async () => {
+    const user = userEvent.setup();
+    vi.mocked(recordPayableNotePaymentAction).mockResolvedValue({ payment: { amountCents: 100 }, paidCents: 100, remainingCents: 0 } as never);
     requireOperationalRoleMock.mockResolvedValue({ profile: { role: "ADMIN" } });
     getCustomerDetailedStatementMock.mockResolvedValue({
       ...mockStatement,
@@ -182,7 +186,14 @@ describe("CustomerStatementView", () => {
       }),
     );
 
-    expect(screen.getAllByRole("button", { name: /registrar abono para ot-001/i })).toHaveLength(2);
+    const [charge] = screen.getAllByRole("button", { name: /registrar abono para ot-001/i });
+    await user.click(charge);
+    await user.type(screen.getByRole("textbox", { name: /monto recibido/i }), "1");
+    await user.click(screen.getByRole("button", { name: "Registrar pago" }));
+
+    await waitFor(() => expect(recordPayableNotePaymentAction).toHaveBeenCalled());
+    expect(vi.mocked(recordPayableNotePaymentAction).mock.calls[0][0]).toBe("note-1");
+    expect(recordPaymentAction).not.toHaveBeenCalled();
   });
 
   it("does not pass the payment action to operational-only ADMIN_ASSISTANT", async () => {

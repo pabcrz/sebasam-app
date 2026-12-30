@@ -106,7 +106,7 @@ describe("getCustomerDetailedStatement", () => {
     expect(result?.summary.finalBalanceCents).toBe(30000);
     expect(result?.paymentActivity).toEqual([{ type: "application", date: paidAt, amountCents: 20000, noteNumber: "0826-009" }]);
     expect(prisma.payableNote.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { kind: "SALE", status: "ISSUED", quote: { customerId: "cust-1" } } }),
+      expect.objectContaining({ where: { kind: "SALE", status: "ISSUED", quote: { customerId: "cust-1", deletedAt: null, status: { notIn: ["REJECTED", "CANCELLED", "ARCHIVED"] } } } }),
     );
   });
 

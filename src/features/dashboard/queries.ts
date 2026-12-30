@@ -96,6 +96,12 @@ export function sumCollectedPayments(range: { startDate: Date; endDate: Date }) 
   });
 }
 
+/** A sale whose quote is archived, cancelled or deleted is hidden from Notas, so nothing is owed on it. */
+export const ACTIVE_SALE_QUOTE = {
+  deletedAt: null,
+  status: { notIn: ["REJECTED", "CANCELLED", "ARCHIVED"] satisfies QuoteStatus[] },
+};
+
 /**
  * Source of every receivable figure: completed work orders plus issued sale notes (which have
  * no work order), each with its active payment applications.
@@ -124,7 +130,7 @@ export async function listReceivableNotes(): Promise<ReceivableNote[]> {
       include: { quote, paymentApplications },
     }),
     prisma.payableNote.findMany({
-      where: { kind: "SALE", status: "ISSUED", quote: { customerId: { not: null } } },
+      where: { kind: "SALE", status: "ISSUED", quote: { customerId: { not: null }, ...ACTIVE_SALE_QUOTE } },
       include: { quote, paymentApplications },
     }),
   ]);

@@ -46,7 +46,8 @@ describe("getBalanceSnapshot", () => {
     expect(snapshot.receivables.customers.find((customer) => customer.customerId === "c")).toMatchObject({ pendingBalanceCents: 40_000, isOverdue: true });
     expect(prisma.payableNote.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { kind: "SALE", status: "ISSUED", quote: { customerId: { not: null } } },
+        // An archived or deleted sale is gone from Notas, so nothing is owed on it.
+        where: { kind: "SALE", status: "ISSUED", quote: { customerId: { not: null }, deletedAt: null, status: { notIn: ["REJECTED", "CANCELLED", "ARCHIVED"] } } },
         include: expect.objectContaining({
           paymentApplications: expect.objectContaining({ where: { reversedAt: null, payment: { status: "PAID", reversedAt: null } } }),
         }),
