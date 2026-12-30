@@ -1,15 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { AdminShell } from "./admin-shell";
 import { RAIL_EXPANDED_STORAGE_KEY } from "./admin-nav";
 
 let mockPathname = "/admin";
+const mockPush = vi.fn();
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
   useRouter: () => ({
     refresh: vi.fn(),
-    push: vi.fn(),
+    push: mockPush,
   }),
 }));
 
@@ -37,6 +38,126 @@ describe("AdminShell", () => {
   beforeEach(() => {
     mockPathname = "/admin";
     window.localStorage.clear();
+    mockPush.mockClear();
+  });
+
+  // Closing the sheet pops its history entry, which cancels a navigation still in flight.
+  it("keeps the Más sheet open until the tapped destination has loaded", () => {
+    vi.useFakeTimers();
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    const shell = () => (
+      <AdminShell displayName="Admin User" role="SUPER_ADMIN">
+        <div>Content</div>
+      </AdminShell>
+    );
+    const { rerender } = render(shell());
+    act(() => {
+      vi.runAllTimers();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Más" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("link", { name: /Clientes/ }));
+    act(() => {
+      vi.runAllTimers();
+    });
+
+    expect(mockPush).toHaveBeenCalledWith("/admin/customers");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(back).not.toHaveBeenCalled();
+
+    mockPathname = "/admin/customers";
+    rerender(shell());
+    act(() => {
+      vi.runAllTimers();
+    });
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    back.mockRestore();
+    vi.useRealTimers();
+  });
+
+  // Lets the mount reset run, then opens "Más" and lets Radix start listening for outside taps.
+  function openMoreSheet() {
+    vi.useFakeTimers();
+    render(
+      <AdminShell displayName="Admin User" role="SUPER_ADMIN">
+        <div>Content</div>
+      </AdminShell>,
+    );
+    act(() => {
+      vi.runAllTimers();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Más" }));
+    act(() => {
+      vi.runAllTimers();
+    });
+  }
+
+  function tapOutside(element: HTMLElement) {
+    fireEvent.pointerDown(element);
+    fireEvent.pointerUp(element);
+    fireEvent.click(element);
+    act(() => {
+      vi.runAllTimers();
+    });
+  }
+
+  // jsdom has no layout: this checks the wiring; that it covers the page is checked in a browser.
+  it("puts a backdrop behind the Más sheet and closes the sheet when it is tapped", () => {
+    openMoreSheet();
+
+    tapOutside(document.querySelector<HTMLElement>("[data-more-backdrop]")!);
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.querySelector("[data-more-backdrop]")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("closes the Más sheet when the current bar tab is tapped", () => {
+    openMoreSheet();
+
+    const mobileNav = screen.getByRole("navigation", { name: "Navegación móvil" });
+    fireEvent.click(within(mobileNav).getByRole("link", { name: "Inicio" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it.each(["Cerrar", "Cerrar menú"])("clears the loading indicator when %s dismisses the sheet mid-load", (name) => {
+    openMoreSheet();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("link", { name: /Clientes/ }));
+    expect(screen.getByText("Cargando…")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name }));
+
+    expect(screen.queryByText("Cargando…")).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("only closes the sheet when the current page is tapped", () => {
+    mockPathname = "/admin/customers";
+    openMoreSheet();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("link", { name: /Clientes/ }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("returns to the section list from one of its detail pages", () => {
+    mockPathname = "/admin/customers/abc";
+    render(
+      <AdminShell displayName="Admin User" role="SUPER_ADMIN">
+        <div>Content</div>
+      </AdminShell>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Más" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("link", { name: /Clientes/ }));
+
+    expect(mockPush).toHaveBeenCalledWith("/admin/customers");
   });
 
   it("closes the profile menu when clicking outside it", () => {
