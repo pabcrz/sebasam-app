@@ -43,7 +43,7 @@ import {
 } from "./quote-builder-shared";
 import { useQuoteCustomerSearch } from "./use-quote-customer-search";
 import { QuoteBuilderItemsStep } from "./quote-builder-items-step";
-import { QuoteBuilderProgress, QuoteBuilderStepper } from "./quote-builder-stepper";
+import { QuoteBuilderProgress } from "./quote-builder-stepper";
 import { QuoteBuilderSummaryColumn, type QuoteBuilderChecklistItem } from "./quote-builder-summary-column";
 import { useIsDesktopLayout } from "./use-media-query";
 import { formatUnitIdentity } from "@/lib/unit-identity";
@@ -686,12 +686,17 @@ export function QuoteBuilder({
     notes: step === "preview" && getStepError("notes", clientStateArgs) === null,
     preview: false,
   };
-  const stepperContent = fullScreen
-    ? <QuoteBuilderProgress current={step} onChange={setStep} summaries={stepSummaries} completed={stepCompleted} />
-    : <QuoteBuilderStepper current={step} onChange={setStep} />;
-  const subtitleContent = fullScreen
-    ? <p className="truncate text-xs text-[var(--color-text-muted)]">{`Paso ${currentStepIndex + 1} de ${steps.length} · ${flowStepLabels[step]}${isDraftSaved ? " · Borrador guardado" : ""}`}</p>
-    : null;
+  const subtitleContent = (
+    <p className="truncate text-xs text-[var(--color-text-muted)]">{`Paso ${currentStepIndex + 1} de ${steps.length} · ${flowStepLabels[step]}${isDraftSaved ? " · Borrador guardado" : ""}`}</p>
+  );
+  const progress = <QuoteBuilderProgress current={step} onChange={setStep} summaries={stepSummaries} completed={stepCompleted} />;
+  // The full-screen flow shows the step name in its header; elsewhere it goes under the bars.
+  const stepperContent = fullScreen ? progress : (
+    <div className="grid gap-2">
+      {progress}
+      <div className="lg:hidden">{subtitleContent}</div>
+    </div>
+  );
   const nextStep = steps[currentStepIndex + 1];
   const submitButton = (
     <Button
