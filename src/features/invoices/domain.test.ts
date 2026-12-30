@@ -25,6 +25,8 @@ const cfdi: ParsedCfdi = {
   issuerRfc: "EKU9003173C9",
   receiverRfc: "XEXX010101000",
   receiverName: "CLIENTE DE PRUEBA",
+  issuerName: "TALLER DE PRUEBA",
+  lines: [],
   subtotalCents: 1000000,
   totalCents: 1160000,
   withheldCents: 0,
