@@ -48,19 +48,23 @@ interface NavLinkProps {
   variant: "bar" | "rail" | "sheet";
   expanded?: boolean;
   onNavStart?: () => void;
+  /** Tapping the page already on screen: nothing to load. */
+  onCurrent?: () => void;
 }
 
-function NavLink({ item, active, variant, expanded = false, onNavStart }: NavLinkProps) {
+function NavLink({ item, active, variant, expanded = false, onNavStart, onCurrent }: NavLinkProps) {
   const { href, label, icon, description } = item;
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
+  const pathname = usePathname();
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (active || isPending) {
-      if (active) e.preventDefault();
+    e.preventDefault();
+    if (pathname === href) {
+      onCurrent?.();
       return;
     }
-    e.preventDefault();
+    if (isPending) return;
     onNavStart?.();
     startTransition(() => {
       router.push(href);
@@ -87,7 +91,7 @@ function NavLink({ item, active, variant, expanded = false, onNavStart }: NavLin
               : "text-[var(--color-text-muted)] group-hover:bg-[var(--color-bg-soft)] group-hover:text-[var(--color-text-main)]"
           }`}
         >
-          <Icon name={icon} className="h-[22px] w-[22px]" aria-hidden="true" />
+          <Icon name={isPending ? "loader" : icon} className={`h-[22px] w-[22px] ${isPending ? "animate-spin" : ""}`} aria-hidden="true" />
         </span>
         <span className={`w-full truncate text-center text-[0.6875rem] leading-none ${active ? "font-semibold text-[var(--color-tonal-fg)]" : "font-medium text-[var(--color-text-muted)]"}`}>
           {label}
@@ -124,7 +128,7 @@ function NavLink({ item, active, variant, expanded = false, onNavStart }: NavLin
       href={href}
       onClick={handleClick}
       aria-current={current}
-      className={`flex min-h-[var(--tap-min-height)] items-center gap-3 rounded-[var(--radius-sm)] px-3 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)] ${
+      className={`flex min-h-[var(--tap-min-height)] items-center gap-3 rounded-[var(--radius-sm)] px-3 py-2 transition-colors active-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)] ${
         active
           ? "bg-[var(--color-tonal-bg)] font-semibold text-[var(--color-tonal-fg)]"
           : "text-[var(--color-text-main)] hover:bg-[var(--color-bg-soft)]"
@@ -146,8 +150,8 @@ function NavLink({ item, active, variant, expanded = false, onNavStart }: NavLin
         ) : null}
       </span>
       <Icon
-        name="chevron-right"
-        className="h-4 w-4 shrink-0 text-[var(--color-text-muted)]"
+        name={isPending ? "loader" : "chevron-right"}
+        className={`h-4 w-4 shrink-0 text-[var(--color-text-muted)] ${isPending ? "animate-spin" : ""}`}
         aria-hidden="true"
       />
     </Link>
@@ -188,6 +192,12 @@ export function AdminShell({ displayName, role, children }: AdminShellProps) {
     }, 0);
     return () => clearTimeout(timer);
   }, [pathname]);
+
+  const setMoreOpen = (open: boolean) => {
+    setIsMoreOpen(open);
+    // Dismissing the sheet mid-load cancels the navigation.
+    if (!open) setGlobalPending(false);
+  };
 
   const nav = getAdminNav(role);
   // One current item for the whole shell: the longest matching destination.
@@ -336,7 +346,19 @@ export function AdminShell({ displayName, role, children }: AdminShellProps) {
       </div>
 
       {/* "Más" sheet. Non-modal so the bar stays tappable: its "Más"/"Cerrar" button closes it. */}
-      <Sheet open={isMoreOpen} onOpenChange={setIsMoreOpen} modal={false}>
+      <Sheet
+        open={isMoreOpen}
+        onOpenChange={setMoreOpen}
+        modal={false}
+      >
+        {/* Nothing behind the sheet is tappable: dismissing it would cancel that link's navigation. */}
+        {isMoreOpen ? (
+          <div
+            data-more-backdrop
+            aria-hidden="true"
+            className="fixed inset-x-0 top-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-[45] md:hidden"
+          />
+        ) : null}
         <DialogMobileContent
           variant="sheet"
           aria-describedby={undefined}
@@ -372,10 +394,9 @@ export function AdminShell({ displayName, role, children }: AdminShellProps) {
                       item={item}
                       active={item.href === activeHref}
                       variant="sheet"
-                      onNavStart={() => {
-                        setIsMoreOpen(false);
-                        setGlobalPending(true);
-                      }}
+                      // The sheet closes on pathname change: closing it now would cancel the navigation.
+                      onNavStart={() => setGlobalPending(true)}
+                      onCurrent={() => setIsMoreOpen(false)}
                     />
                   ))}
                 </div>
@@ -401,11 +422,12 @@ export function AdminShell({ displayName, role, children }: AdminShellProps) {
               active={item.href === activeHref}
               variant="bar"
               onNavStart={() => setGlobalPending(true)}
+              onCurrent={() => setMoreOpen(false)}
             />
           ))}
           <button
             type="button"
-            onClick={() => setIsMoreOpen((prev) => !prev)}
+            onClick={() => setMoreOpen(!isMoreOpen)}
             aria-label={isMoreOpen ? "Cerrar" : "Más"}
             title={isMoreOpen ? "Cerrar" : "Más"}
             aria-expanded={isMoreOpen}
