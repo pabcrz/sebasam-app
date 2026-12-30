@@ -50,6 +50,7 @@ export function MobileConceptRow({
   const countsForPayroll = item.type === "LABOR" || (item.type === "OTHER" && Boolean(item.includeInPayroll));
 
   return (
+    // -mx-3 cancels the section card's p-3 (quote-builder-items-step.tsx): change them together.
     <SortableItem
       id={rowId}
       className={`border-t border-[var(--color-border-light)] first:border-t-0 ${isExpanded ? "-mx-3" : ""}`}
