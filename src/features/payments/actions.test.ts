@@ -195,3 +195,11 @@ describe("payments for a chosen invoice", () => {
     expect(recordPayableNotePayment).toHaveBeenCalledWith(expect.objectContaining({ invoiceId: "inv-1" }));
   });
 });
+
+describe("recordPayableNotePaymentAction methods", () => {
+  it("rejects methods that notes do not admit", async () => {
+    vi.clearAllMocks();
+    await expect(recordPayableNotePaymentAction("note-1", "10", "op-card", "CREDIT_CARD")).rejects.toThrow("efectivo o transferencia");
+    expect(recordPayableNotePayment).not.toHaveBeenCalled();
+  });
+});
