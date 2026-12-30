@@ -3,6 +3,8 @@ import { render, screen, fireEvent, within, waitFor } from "@testing-library/rea
 import { CustomerStatementView } from "@/features/customers/components/customer-statement-view";
 import type { CustomerDetailedStatement } from "@/features/customers/customer-statement-queries";
 import CustomerStatementPage from "./page";
+import userEvent from "@testing-library/user-event";
+import { recordPayableNotePaymentAction, recordPaymentAction } from "@/features/payments/actions";
 
 const { printDocumentUrl, requireOperationalRoleMock, getCustomerDetailedStatementMock } = vi.hoisted(() => ({
   printDocumentUrl: vi.fn(),
@@ -22,7 +24,10 @@ vi.mock("@/features/customers/customer-statement-queries", () => ({
 vi.mock("@/features/payments/actions", () => ({
   applyCustomerCreditAction: vi.fn(),
   recordPaymentAction: vi.fn(),
+  recordPayableNotePaymentAction: vi.fn(),
 }));
+
+vi.mock("@/features/invoices/queries", () => ({ getNoteInvoicing: vi.fn(async () => new Map()) }));
 
 vi.mock("react-hot-toast", () => ({
   default: {
@@ -163,6 +168,32 @@ describe("CustomerStatementView", () => {
     );
 
     expect(screen.getAllByRole("button", { name: /registrar abono para ot-001/i })).toHaveLength(2);
+  });
+
+  it("lets an admin charge a sale note, which has no work order", async () => {
+    const user = userEvent.setup();
+    vi.mocked(recordPayableNotePaymentAction).mockResolvedValue({ payment: { amountCents: 100 }, paidCents: 100, remainingCents: 0 } as never);
+    requireOperationalRoleMock.mockResolvedValue({ profile: { role: "ADMIN" } });
+    getCustomerDetailedStatementMock.mockResolvedValue({
+      ...mockStatement,
+      notes: [{ ...mockStatement.notes[0], id: "note-1", workOrderId: null, payableNoteId: "note-1" }],
+    });
+
+    render(
+      await CustomerStatementPage({
+        params: Promise.resolve({ id: "cust-1" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+
+    const [charge] = screen.getAllByRole("button", { name: /registrar abono para ot-001/i });
+    await user.click(charge);
+    await user.type(screen.getByRole("textbox", { name: /monto recibido/i }), "1");
+    await user.click(screen.getByRole("button", { name: "Registrar pago" }));
+
+    await waitFor(() => expect(recordPayableNotePaymentAction).toHaveBeenCalled());
+    expect(vi.mocked(recordPayableNotePaymentAction).mock.calls[0][0]).toBe("note-1");
+    expect(recordPaymentAction).not.toHaveBeenCalled();
   });
 
   it("does not pass the payment action to operational-only ADMIN_ASSISTANT", async () => {

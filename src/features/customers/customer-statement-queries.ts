@@ -4,14 +4,17 @@ import { prisma } from "@/lib/prisma";
 import { getPaymentSettings, type BankAccountData } from "@/features/payment-settings/domain";
 import { getCustomerCreditSummary } from "@/features/payments/domain";
 import { getEffectiveSettlementTotals } from "@/features/settlement-agreements/domain";
+import { ACTIVE_SALE_QUOTE } from "@/features/dashboard/queries";
 import { derivePaymentState, type PaymentState } from "@/features/work-orders/payment-state";
+import { calculateDefaultPaymentDueDate } from "@/features/work-orders/receivables-policy";
 import type { QuotePreviewSummary } from "@/features/quotes/components/quote-preview-dialog";
 import type { StatementPeriodParams, StatementPeriodUnit, StatementView } from "./customer-statement";
 
 export type StatementNoteItem = {
   id: string;
   number: string;
-  workOrderId: string;
+  /** Null for sale notes, which have no work order. */
+  workOrderId: string | null;
   payableNoteId?: string | null;
   quoteId: string;
   completedAt: Date | null;
@@ -46,6 +49,7 @@ type CustomerStatementPaymentCapture = {
     createdAt: Date;
     reversedAt: Date | null;
     workOrderId: string | null;
+    payableNoteId: string;
     workOrder: { number: string } | null;
   }>;
 };
@@ -55,7 +59,7 @@ function buildStatementPaymentActivity(
   notes: StatementNoteItem[],
   cutoff: Date,
 ): { paymentActivity: CustomerStatementPaymentActivity[]; availableCreditAtCutoffCents: number } {
-  const selectedNoteNumbers = new Map(notes.map((note) => [note.workOrderId, note.number]));
+  const selectedNoteNumbers = new Map(notes.map((note) => [note.workOrderId ?? note.id, note.number]));
   const paymentActivity: CustomerStatementPaymentActivity[] = [];
   let availableCreditAtCutoffCents = 0;
 
@@ -78,7 +82,7 @@ function buildStatementPaymentActivity(
     }
 
     activeApplications.forEach((application) => {
-      const noteNumber = selectedNoteNumbers.get(application.workOrderId ?? "");
+      const noteNumber = selectedNoteNumbers.get(application.workOrderId ?? application.payableNoteId);
       if (!noteNumber) return;
       paymentActivity.push({
         type: "application",
@@ -192,41 +196,47 @@ export async function getCustomerDetailedStatement(
     return null;
   }
 
-  // Fetch all completed work orders for this customer and customer credit summary in parallel
-  const [allCompletedOrders, creditSummary, customerPayments] = await Promise.all([
+  // Work orders and sale notes share the same quote and payment data.
+  const noteInclude = {
+    quote: {
+      include: {
+        customer: true,
+        vehicle: true,
+        items: { orderBy: { sortOrder: "asc" } },
+        sections: {
+          include: { items: { orderBy: { sortOrder: "asc" } } },
+          orderBy: { sortOrder: "asc" },
+        },
+        settlementAgreement: true,
+      },
+    },
+    paymentApplications: {
+      where: {
+        reversedAt: null,
+        payment: {
+          status: PaymentStatus.PAID,
+          reversedAt: null,
+        },
+      },
+      include: {
+        payment: true,
+      },
+    },
+  } as const;
+
+  // Fetch completed work orders, issued sale notes and the customer's credit in parallel
+  const [workOrders, saleNotes, creditSummary, customerPayments] = await Promise.all([
     prisma.workOrder.findMany({
       where: {
         status: WorkOrderStatus.COMPLETED,
         quote: { customerId },
       },
-    include: {
-      payableNote: { select: { id: true } },
-      quote: {
-        include: {
-          customer: true,
-          vehicle: true,
-          items: { orderBy: { sortOrder: "asc" } },
-          sections: {
-            include: { items: { orderBy: { sortOrder: "asc" } } },
-            orderBy: { sortOrder: "asc" },
-          },
-          settlementAgreement: true,
-        },
-      },
-      paymentApplications: {
-        where: {
-          reversedAt: null,
-          payment: {
-            status: PaymentStatus.PAID,
-            reversedAt: null,
-          },
-        },
-        include: {
-          payment: true,
-        },
-      },
-    },
+    include: { payableNote: { select: { id: true } }, ...noteInclude },
     orderBy: [{ completedAt: "asc" }, { id: "asc" }],
+    }),
+    prisma.payableNote.findMany({
+      where: { kind: "SALE", status: "ISSUED", quote: { customerId, ...ACTIVE_SALE_QUOTE } },
+      include: noteInclude,
     }),
     getCustomerCreditSummary(prisma, customerId),
     prisma.payment.findMany({
@@ -249,12 +259,32 @@ export async function getCustomerDetailedStatement(
             createdAt: true,
             reversedAt: true,
             workOrderId: true,
+            payableNoteId: true,
             workOrder: { select: { number: true } },
           },
         },
       },
     }),
   ]);
+
+  const allCompletedOrders = [
+    ...workOrders.map((wo) => ({
+      ...wo,
+      workOrderId: wo.id,
+      payableNoteId: wo.payableNote?.id ?? null,
+      workOrder: { id: wo.id, status: wo.status },
+    })),
+    // A sale is delivered when its note is issued. The query filters on the quote, so it is always there.
+    ...saleNotes.map((note) => ({
+      ...note,
+      quote: note.quote!,
+      number: note.referenceNumber,
+      completedAt: note.issuedAt,
+      workOrderId: null,
+      payableNoteId: note.id,
+      workOrder: null,
+    })),
+  ].sort((a, b) => (a.completedAt?.getTime() ?? Infinity) - (b.completedAt?.getTime() ?? Infinity) || a.id.localeCompare(b.id));
 
   const { view, period, anchor, rangeLabel, start, end } = periodParams;
 
@@ -306,7 +336,9 @@ export async function getCustomerDetailedStatement(
       .filter((pa) => pa.createdAt <= now)
       .reduce((sum, pa) => sum + pa.amountCents, 0);
     const remainingCents = Math.max(0, totalCents - paidCents);
-    const dueDate = wo.paymentDueDate ?? wo.quote.paymentDueDate ?? null;
+    // A sale saved without a due date gets the same default term Balance applies.
+    const dueDate = wo.paymentDueDate ?? wo.quote.paymentDueDate
+      ?? (!wo.workOrderId && wo.completedAt ? calculateDefaultPaymentDueDate(wo.completedAt) : null);
 
     const paymentState = derivePaymentState(
       {
@@ -343,7 +375,7 @@ export async function getCustomerDetailedStatement(
             year: wo.quote.vehicle.year,
           }
         : null,
-      workOrder: { id: wo.id, status: wo.status },
+      workOrder: wo.workOrder,
       items: wo.quote.items.map((it) => ({
         sectionId: it.sectionId,
         type: it.type,
@@ -368,8 +400,8 @@ export async function getCustomerDetailedStatement(
     const noteItem: StatementNoteItem = {
       id: wo.id,
       number: wo.number,
-      workOrderId: wo.id,
-      payableNoteId: wo.payableNote?.id ?? null,
+      workOrderId: wo.workOrderId,
+      payableNoteId: wo.payableNoteId,
       quoteId: wo.quote.id,
       completedAt: wo.completedAt,
       paymentDueDate: dueDate,

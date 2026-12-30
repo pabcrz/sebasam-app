@@ -8,6 +8,7 @@ vi.mock("@/lib/auth/session", () => ({ requireOperationalRole: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     quote: { count: vi.fn(), findFirst: vi.fn() },
+    payableNote: { findMany: vi.fn() },
     workOrder: { count: vi.fn(), findMany: vi.fn() },
     payment: { aggregate: vi.fn() },
   },
@@ -99,6 +100,7 @@ describe("getOperationalDashboardSnapshot", () => {
     vi.mocked(prisma.quote.count).mockResolvedValue(0);
     vi.mocked(prisma.quote.findFirst).mockResolvedValue(null);
     vi.mocked(prisma.workOrder.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.payableNote.findMany).mockResolvedValue([] as never);
     vi.mocked(prisma.workOrder.count).mockResolvedValue(0);
     vi.mocked(prisma.payment.aggregate).mockResolvedValue({ _count: { _all: 0 }, _sum: { amountCents: null } } as never);
   });
@@ -229,6 +231,19 @@ describe("getOperationalDashboardSnapshot", () => {
       expect.objectContaining({ customerId: "customer-credit", pendingBalanceCents: 50_000 }),
     ]);
     expect(snapshot).not.toHaveProperty("availableCreditCents");
+  });
+
+  it("lists a customer who only owes a sale note", async () => {
+    vi.mocked(prisma.payableNote.findMany).mockResolvedValue([{
+      issuedAt: new Date("2026-08-01T18:00:00.000Z"),
+      paymentDueDate: null,
+      quote: { customer: { id: "buyer", name: "Comprador" }, paymentDueDate: null, subtotalCents: 30_000, taxCents: 0, totalCents: 30_000, settlementAgreement: null },
+      paymentApplications: [],
+    }] as never);
+
+    const snapshot = await getOperationalDashboardSnapshot(fixedNow);
+
+    expect(snapshot.receivables).toEqual([expect.objectContaining({ customerId: "buyer", pendingBalanceCents: 30_000 })]);
   });
 
   it("leaves reversed payments out of what was collected", async () => {
