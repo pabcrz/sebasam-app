@@ -1046,6 +1046,8 @@ model Expense {
   createdById        String?              @db.Uuid
   supplierId         String?
   recurringExpenseId String?
+  /// Supplier invoice this expense pays (fully or in part); the invoice's payment status is derived from these.
+  supplierInvoiceId  String?
   /// Private Storage object of the receipt or invoice photo/PDF; only owner and patron can open it.
   receiptPath        String?
   deletedAt          DateTime?
@@ -1055,8 +1057,10 @@ model Expense {
   allocations      ExpenseAllocation[]
   supplierRecord   ExpenseSupplier?    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   recurringExpense RecurringExpense?   @relation(fields: [recurringExpenseId], references: [id], onDelete: SetNull)
+  supplierInvoice  SupplierInvoice?    @relation(fields: [supplierInvoiceId], references: [id], onDelete: Restrict)
 
   @@index([spentAt])
+  @@index([supplierInvoiceId])
   @@index([deletedAt, spentAt])
   @@index([recurringExpenseId, spentAt])
 }
@@ -1072,12 +1076,15 @@ model ExpenseCategoryShare {
 model ExpenseSupplier {
   id              String           @id @default(cuid())
   name            String           @unique
+  /// Tax id of the supplier, learned from its invoices.
+  rfc             String?          @unique
   usuallyInvoiced Boolean          @default(false)
   category        ExpenseCategory?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
-  expenses Expense[]
+  expenses         Expense[]
+  supplierInvoices SupplierInvoice[]
 }
 
 /// Monthly template (rent, electricity...). Each month it shows up as a pending proposal that someone confirms, adjusts or skips.
@@ -1132,24 +1139,24 @@ enum InvoicePaymentMethod {
 
 /// A stamped CFDI issued to a customer. Its payment status is never stored: it is derived from the note's payments.
 model CustomerInvoice {
-  id             String               @id @default(cuid())
-  uuid           String               @unique
-  series         String?
-  folio          String?
-  issuedAt       DateTime
-  issuerRfc      String
-  receiverRfc    String
-  receiverName   String?
-  subtotalCents  Int
-  totalCents     Int
-  withheldCents  Int                  @default(0)
-  paymentMethod  InvoicePaymentMethod
-  xmlPath        String
-  pdfPath        String?
-  uploadedById   String?              @db.Uuid
-  cancelledAt    DateTime?
-  createdAt      DateTime             @default(now())
-  updatedAt      DateTime             @updatedAt
+  id            String               @id @default(cuid())
+  uuid          String               @unique
+  series        String?
+  folio         String?
+  issuedAt      DateTime
+  issuerRfc     String
+  receiverRfc   String
+  receiverName  String?
+  subtotalCents Int
+  totalCents    Int
+  withheldCents Int                  @default(0)
+  paymentMethod InvoicePaymentMethod
+  xmlPath       String
+  pdfPath       String?
+  uploadedById  String?              @db.Uuid
+  cancelledAt   DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
 
   notes    CustomerInvoiceNote[]
   payments Payment[]
@@ -1167,4 +1174,52 @@ model CustomerInvoiceNote {
 
   @@id([invoiceId, payableNoteId])
   @@index([payableNoteId])
+}
+
+/// A stamped CFDI received from a supplier. Its payment status is never stored: it is derived from the active expenses linked to it.
+model SupplierInvoice {
+  id            String               @id @default(cuid())
+  uuid          String               @unique
+  series        String?
+  folio         String?
+  issuedAt      DateTime
+  supplierId    String
+  issuerRfc     String
+  issuerName    String?
+  subtotalCents Int
+  totalCents    Int
+  withheldCents Int                  @default(0)
+  paymentMethod InvoicePaymentMethod
+  dueDate       DateTime?            @db.Date
+  xmlPath       String
+  pdfPath       String?
+  uploadedById  String?              @db.Uuid
+  cancelledAt   DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  supplier ExpenseSupplier       @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  lines    SupplierInvoiceLine[]
+  expenses Expense[]
+
+  @@index([supplierId])
+  @@index([issuedAt])
+}
+
+/// A line of a supplier invoice as the CFDI states it. Unit price keeps the CFDI's decimals: piece costs must not round.
+model SupplierInvoiceLine {
+  id          String  @id @default(cuid())
+  invoiceId   String
+  description String
+  quantity    Decimal @db.Decimal(18, 6)
+  unit        String?
+  unitPrice   Decimal @db.Decimal(18, 6)
+  totalCents  Int
+  /// The CFDI states the line amount before its discount.
+  discountCents Int   @default(0)
+  sortOrder   Int     @default(0)
+
+  invoice SupplierInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
 }
