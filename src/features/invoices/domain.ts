@@ -11,7 +11,7 @@ export class InvoiceError extends Error {
   }
 }
 
-function businessRfcs() {
+export function businessRfcs() {
   return (process.env.BUSINESS_RFCS ?? "")
     .split(",")
     .map((rfc) => rfc.trim().toUpperCase())
