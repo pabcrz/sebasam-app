@@ -14,7 +14,7 @@ const receiptPath = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 
 export const expenseInputSchema = z.object({
   spentAt: calendarDate,
-  amountCents: z.number().int("Monto inválido").min(1, "El monto debe ser mayor que cero").max(1_000_000_00),
+  amountCents: z.number().int("Monto inválido").min(1, "El monto debe ser mayor que cero").max(1_000_000_00, "El monto no puede pasar de $1,000,000.00"),
   category: z.enum([
     "RENT", "ELECTRICITY", "WATER", "PHONE_INTERNET", "PARTS_PURCHASE",
     "MATERIALS_PURCHASE", "TOOLS_EQUIPMENT", "FUEL_TRANSPORT", "TAXES_FEES", "OTHER",

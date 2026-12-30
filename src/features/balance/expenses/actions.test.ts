@@ -54,6 +54,11 @@ describe("expense actions", () => {
     vi.mocked(prisma.expense.findFirst).mockResolvedValue({ category: "FUEL_TRANSPORT", partsSharePercent: 50 } as never);
   });
 
+  it("keeps the supplier invoice link when an expense is edited", async () => {
+    await expect(updateExpenseFromForm("e-1", form())).rejects.toThrow("redirect:");
+    expect(tx.expense.updateMany.mock.lastCall?.[0].data).not.toHaveProperty("supplierInvoiceId");
+  });
+
   it("creates an expense whose split is the category's proposal, whatever the form says", async () => {
     await redirectTarget(() => createExpenseFromForm(form({ category: "PARTS_PURCHASE", partsSharePercent: "0" })));
     expect(tx.expense.create).toHaveBeenLastCalledWith({ data: expect.objectContaining({ category: "PARTS_PURCHASE", partsSharePercent: 100 }) });

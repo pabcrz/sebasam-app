@@ -14,7 +14,7 @@ import {
   ConceptQuantityField,
   ConceptRowHandlers,
   ConceptRowModel,
-  ConceptTypeChips,
+  ConceptTypeSelect,
   ConceptUnitPriceField,
 } from "./quote-builder-concept-fields";
 
@@ -49,8 +49,22 @@ export function MobileConceptRow({
   const isEmptyConcept = item.description.trim() === "" && item.unitPrice.trim() === "";
   const countsForPayroll = item.type === "LABOR" || (item.type === "OTHER" && Boolean(item.includeInPayroll));
 
+  const amount = (
+    <output
+      className="shrink-0 font-semibold tabular-nums text-[var(--color-text-main)]"
+      data-testid={`concept-total-${displayIndex}`}
+      aria-label={`Importe del concepto ${displayIndex + 1}`}
+    >
+      {isEmptyConcept ? formatCents(0) : lineTotalCents === null ? "Pendiente" : formatCents(lineTotalCents)}
+    </output>
+  );
+
   return (
-    <SortableItem id={rowId} className="border-t border-[var(--color-border-light)] first:border-t-0">
+    // -mx-3 cancels the section card's p-3 (quote-builder-items-step.tsx): change them together.
+    <SortableItem
+      id={rowId}
+      className={`border-t border-[var(--color-border-light)] first:border-t-0 ${isExpanded ? "-mx-3" : ""}`}
+    >
       <SwipeableRow
         disabled={isExpanded}
         onConfirmDelete={() => dispatch({ type: "removeItem", sectionIndex, itemIndex })}
@@ -59,7 +73,7 @@ export function MobileConceptRow({
         <div
           ref={(node) => onRowRef(rowId, node)}
           data-testid={`concept-row-${displayIndex}`}
-          className={`grid ${isExpanded ? "rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-bg-soft)] px-3" : "bg-[var(--color-surface)]"}${animated ? " motion-safe:animate-fade-in motion-safe:animate-duration-200" : ""}`}
+          className={`grid ${isExpanded ? "bg-[color-mix(in_srgb,var(--color-tonal-bg)_80%,var(--color-surface))] px-3" : "bg-[var(--color-surface)]"}${animated ? " motion-safe:animate-fade-in motion-safe:animate-duration-200" : ""}`}
         >
           <div className="flex items-center gap-1">
             <DragHandle
@@ -78,14 +92,14 @@ export function MobileConceptRow({
                 <span className="break-words text-[15px] font-semibold leading-5 text-[var(--color-text-main)]">
                   {isEmptyConcept ? "Nuevo concepto" : formatConceptSummaryDescription(item.description) || "Concepto sin descripción"}
                 </span>
-                {isEmptyConcept ? null : (
+                {isEmptyConcept || isExpanded ? null : (
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--color-text-muted)]">
-                    {pendingSummary && !isExpanded ? (
+                    {pendingSummary ? (
                       <span className="font-medium text-[var(--color-status-danger-fg)]">{pendingSummary}</span>
                     ) : null}
                     <span>
                       {itemTypeLabels[item.type]}
-                      {isExpanded && model.unitPriceCents !== null && item.quantity.trim() !== "" ? (
+                      {Number(item.quantity) !== 1 && model.unitPriceCents !== null && item.quantity.trim() !== "" ? (
                         <>
                           {" · "}
                           <span className="whitespace-nowrap">{`${item.quantity} × ${formatCents(model.unitPriceCents)}`}</span>
@@ -98,13 +112,7 @@ export function MobileConceptRow({
                   </span>
                 )}
               </span>
-              <output
-                className="shrink-0 text-sm font-semibold tabular-nums text-[var(--color-text-main)]"
-                data-testid={`concept-total-${displayIndex}`}
-                aria-label={`Importe del concepto ${displayIndex + 1}`}
-              >
-                {isEmptyConcept ? formatCents(0) : lineTotalCents === null ? "Pendiente" : formatCents(lineTotalCents)}
-              </output>
+              {isExpanded ? null : <span className="text-sm">{amount}</span>}
               <span className="shrink-0 text-[var(--color-text-muted)]" aria-hidden="true">
                 <Icon name={isExpanded ? "chevron-up" : "chevron-down"} className="h-4 w-4" />
               </span>
@@ -113,7 +121,6 @@ export function MobileConceptRow({
 
           <div id={editorId} hidden={!isExpanded} className="grid gap-3 py-2 pb-4">
             <input type="hidden" name={`sections.${sectionIndex}.items.${itemIndex}.type`} value={item.type} />
-            <ConceptTypeChips model={model} allowedItemTypes={allowedItemTypes} dispatch={dispatch} />
             <ConceptDescriptionField model={model} mode="stacked" {...handlers} />
             <div
               className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-3"
@@ -121,6 +128,23 @@ export function MobileConceptRow({
             >
               <ConceptQuantityField model={model} mode="stacked" dispatch={dispatch} />
               <ConceptUnitPriceField model={model} mode="stacked" dispatch={dispatch} />
+            </div>
+            {isExpanded ? (
+              <div className="flex items-center justify-between gap-3 border-t border-dashed border-[var(--color-border-light)] pt-3">
+                <span className="text-sm font-medium text-[var(--color-text-main)]">Importe</span>
+                <span className="text-xl">{amount}</span>
+              </div>
+            ) : null}
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm text-[var(--color-text-muted-fg)]">Tipo</span>
+              <div className="w-44">
+                <ConceptTypeSelect
+                  model={model}
+                  allowedItemTypes={allowedItemTypes}
+                  dispatch={dispatch}
+                  className="h-[var(--tap-min-height)] w-full gap-1 bg-[var(--color-surface)] px-3 text-sm"
+                />
+              </div>
             </div>
             <ConceptPayrollField model={model} mode="stacked" dispatch={dispatch} />
             <div className="flex flex-wrap items-center gap-1 pt-1">
@@ -147,9 +171,10 @@ export function MobileConceptRow({
               </Button>
               <Button
                 type="button"
-                variant="tonal"
+                variant="outline"
                 size="sm"
-                className="ml-auto"
+                // A tonal button would vanish on the tinted row.
+                className="ml-auto text-[var(--color-tonal-fg)]"
                 aria-controls={editorId}
                 onClick={() => onToggle(rowId)}
               >

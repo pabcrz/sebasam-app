@@ -55,3 +55,8 @@ describe("defaultPartsShareFor", () => {
     }
   });
 });
+
+it("says in Spanish that an amount is above the cap", () => {
+  const result = expenseInputSchema.shape.amountCents.safeParse(1_000_000_01);
+  expect(result.error?.issues[0].message).toBe("El monto no puede pasar de $1,000,000.00");
+});

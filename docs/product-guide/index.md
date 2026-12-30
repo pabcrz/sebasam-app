@@ -12,6 +12,7 @@ Una sola entrada para entender y operar clientes, cotizaciones, trabajo, notas, 
 |---|---|
 | Preparar, compartir, autorizar, asignar y cerrar; conservar documentos | [Cotizaciones, órdenes y notas](quotes-work-orders-notes.md) |
 | Capturar y aplicar pagos, crédito, acuerdos y datos bancarios | [Pagos y cuentas por cobrar](payments-and-receivables.md) |
+| Subir facturas de proveedores y ver cuánto se debe | [Facturas de proveedores](supplier-invoices.md) |
 | Mantener expedientes y calcular nómina/avances | [Clientes, trabajadores y nómina](customers-workers-payroll.md) |
 | Ingresar y administrar cuentas | [Autenticación y usuarios](auth-and-user-management.md) |
 | Interpretar métricas | [Panel operativo](dashboard.md) |

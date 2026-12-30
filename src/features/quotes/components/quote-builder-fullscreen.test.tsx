@@ -220,3 +220,74 @@ describe("quote builder full-screen flow", () => {
     expect(screen.getByTestId("multi-step-dialog-body")).toHaveClass("bg-[var(--background)]");
   });
 });
+
+describe("quote builder step jumping", () => {
+  const bar = (name: string) => screen.getByRole("button", { name });
+
+  async function reachPreview(user: User) {
+    renderFlow();
+    await openFlow(user);
+    await fillClientStep(user);
+    await user.click(screen.getByRole("button", { name: "Conceptos →" }));
+    await fillItemsStep(user);
+    await user.click(screen.getByRole("button", { name: "Notas →" }));
+    await user.click(screen.getByRole("button", { name: "Revisar →" }));
+  }
+
+  it("returns to a visited step in one tap after going back to edit the unit", async () => {
+    const user = userEvent.setup();
+    await reachPreview(user);
+    await user.click(bar("Paso 1: Cliente y unidad"));
+
+    await user.click(bar("Paso 4: Revisar"));
+
+    expect(bar("Paso 4: Revisar")).toHaveAttribute("aria-current", "step");
+  });
+
+  it("stops at the first skipped step that no longer validates", async () => {
+    const user = userEvent.setup();
+    await reachPreview(user);
+    await user.click(bar("Paso 2: Conceptos"));
+    await user.click(screen.getByTestId("concept-summary-0"));
+    await user.clear(screen.getByLabelText("Descripción", { selector: "input" }));
+    await user.click(bar("Paso 1: Cliente y unidad"));
+
+    await user.click(bar("Paso 4: Revisar"));
+
+    expect(bar("Paso 2: Conceptos")).toHaveAttribute("aria-current", "step");
+  });
+
+  it("does not offer steps that were never reached on a new quote", async () => {
+    const user = userEvent.setup();
+    renderFlow();
+    await openFlow(user);
+
+    expect(bar("Paso 4: Revisar")).toBeDisabled();
+  });
+
+  it("lets an existing quote open any step directly", async () => {
+    const user = userEvent.setup();
+    render(
+      <QuoteBuilderDialog
+        customers={customers}
+        saveAction={vi.fn()}
+        quoteNumber="1026-001"
+        initialData={{
+          customerId: "1",
+          vehicle: { plate: "ABC123", brand: "Ford", model: "Transit", year: "2024" },
+          title: "Servicio",
+          description: "",
+          taxEnabled: true,
+          discountCents: 0,
+          sections: [{ name: "", items: [{ type: "LABOR", description: "Frenos", quantity: "1", unitPrice: "100" }] }],
+        }}
+        triggerLabel="Editar"
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Editar" }));
+
+    await user.click(bar("Paso 4: Revisar"));
+
+    expect(bar("Paso 4: Revisar")).toHaveAttribute("aria-current", "step");
+  });
+});

@@ -5,7 +5,6 @@ import { QuoteItemType } from "@/generated/prisma/enums";
 import { Icon } from "@/components/ui/icon";
 import {
   Button,
-  Chip,
   ChipAdd,
   ChipRow,
   Input,
@@ -95,34 +94,12 @@ function FieldLabel({ mode, htmlFor, children }: { mode: ConceptFieldMode; htmlF
   return mode === "stacked" ? <Label htmlFor={htmlFor}>{children}</Label> : null;
 }
 
-export function ConceptTypeChips({
-  model,
-  allowedItemTypes,
-  dispatch,
-}: { model: ConceptRowModel; allowedItemTypes: QuoteItemType[] } & Pick<ConceptRowHandlers, "dispatch">) {
-  const { item, sectionIndex, itemIndex, displayIndex } = model;
-  return (
-    <ChipRow label={`Tipo del concepto ${displayIndex + 1}`} className="grid grid-cols-2 overflow-visible">
-      {allowedItemTypes.map((type) => (
-        <Chip
-          key={type}
-          pressed={item.type === type}
-          // The expanded row sits on the soft background, so unchosen chips need their own surface.
-          className={`w-full justify-center${item.type === type ? "" : " bg-[var(--color-surface)] shadow-[inset_0_0_0_1px_var(--color-border-light)]"}`}
-          onClick={() => dispatch({ type: "updateItem", sectionIndex, itemIndex, patch: { type } })}
-        >
-          {itemTypeLabels[type]}
-        </Chip>
-      ))}
-    </ChipRow>
-  );
-}
-
 export function ConceptTypeSelect({
   model,
   allowedItemTypes,
   dispatch,
-}: { model: ConceptRowModel; allowedItemTypes: QuoteItemType[] } & Pick<ConceptRowHandlers, "dispatch">) {
+  className = "h-9 w-full gap-1 px-2 text-xs",
+}: { model: ConceptRowModel; allowedItemTypes: QuoteItemType[]; className?: string } & Pick<ConceptRowHandlers, "dispatch">) {
   const { item, fieldId, sectionIndex, itemIndex, displayIndex } = model;
   return (
     <Select
@@ -132,7 +109,7 @@ export function ConceptTypeSelect({
       <SelectTrigger
         id={`${fieldId}-type`}
         aria-label={`Tipo del concepto ${displayIndex + 1}`}
-        className="h-9 w-full gap-1 px-2 text-xs"
+        className={className}
       >
         <SelectValue />
       </SelectTrigger>
@@ -325,12 +302,12 @@ export function ConceptPayrollField({
 }: { model: ConceptRowModel; mode: ConceptFieldMode } & Pick<ConceptRowHandlers, "dispatch">) {
   const { item, fieldId, errors, sectionIndex, itemIndex, displayIndex } = model;
   if (item.type === "LABOR") {
-    return mode === "table" ? (
-      <span className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--color-status-success-bg)] px-2 text-sm text-[var(--color-status-success-fg)]">
+    return (
+      <span className="inline-flex h-8 items-center gap-1.5 justify-self-start rounded-[var(--radius-sm)] bg-[var(--color-status-success-bg)] px-2 text-sm text-[var(--color-status-success-fg)]">
         <Icon name="cash" className="size-4" aria-hidden="true" />
         Nómina
       </span>
-    ) : null;
+    );
   }
   if (item.type !== "OTHER") {
     return mode === "table" ? <span className="text-sm text-[var(--color-text-muted)]">—</span> : null;
