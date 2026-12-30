@@ -321,19 +321,24 @@ describe("quote builder concept hierarchy (mobile, visual batch 3)", () => {
     expect(within(section).getByTestId("section-subtotal-0")).toHaveTextContent("$100.00");
   });
 
-  it("frames the open concept with the soft background and a border, back to surface when closed", async () => {
+  it("shades the open concept edge to edge without a frame, back to surface when closed", async () => {
     const user = userEvent.setup();
     await openItemsStep(user);
 
     const row = screen.getByTestId("concept-row-0");
-    expect(row).toHaveClass("bg-[var(--color-bg-soft)]", "border");
-    expect(row).not.toHaveClass("border-l-4");
+    expect(row).toHaveClass("bg-[var(--color-bg-soft)]", "px-3");
+    expect(row).not.toHaveClass("border");
+    // The shade bleeds into the section card padding, so the content never moves inwards.
+    const item = row.parentElement?.closest(".border-t");
+    expect(item).toHaveClass("-mx-3");
 
     const editor = document.getElementById(screen.getByTestId("concept-summary-0").getAttribute("aria-controls") ?? "");
     expect(editor).not.toHaveClass("pl-[52px]");
 
     await user.click(screen.getByRole("button", { name: "Listo" }));
     expect(row).toHaveClass("bg-[var(--color-surface)]");
+    expect(row).not.toHaveClass("px-3");
+    expect(item).not.toHaveClass("-mx-3");
     expect(row).not.toHaveClass("bg-[var(--color-bg-soft)]");
   });
 });

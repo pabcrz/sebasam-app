@@ -50,7 +50,10 @@ export function MobileConceptRow({
   const countsForPayroll = item.type === "LABOR" || (item.type === "OTHER" && Boolean(item.includeInPayroll));
 
   return (
-    <SortableItem id={rowId} className="border-t border-[var(--color-border-light)] first:border-t-0">
+    <SortableItem
+      id={rowId}
+      className={`border-t border-[var(--color-border-light)] first:border-t-0 ${isExpanded ? "-mx-3" : ""}`}
+    >
       <SwipeableRow
         disabled={isExpanded}
         onConfirmDelete={() => dispatch({ type: "removeItem", sectionIndex, itemIndex })}
@@ -59,7 +62,7 @@ export function MobileConceptRow({
         <div
           ref={(node) => onRowRef(rowId, node)}
           data-testid={`concept-row-${displayIndex}`}
-          className={`grid ${isExpanded ? "rounded-[var(--radius-md)] border border-[var(--color-border-light)] bg-[var(--color-bg-soft)] px-3" : "bg-[var(--color-surface)]"}${animated ? " motion-safe:animate-fade-in motion-safe:animate-duration-200" : ""}`}
+          className={`grid ${isExpanded ? "bg-[var(--color-bg-soft)] px-3" : "bg-[var(--color-surface)]"}${animated ? " motion-safe:animate-fade-in motion-safe:animate-duration-200" : ""}`}
         >
           <div className="flex items-center gap-1">
             <DragHandle
