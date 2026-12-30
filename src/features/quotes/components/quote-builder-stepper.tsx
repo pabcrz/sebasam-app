@@ -32,7 +32,7 @@ export function QuoteBuilderProgress({ current, onChange, summaries, completed }
                 disabled={!isReached}
                 aria-current={isActive ? "step" : undefined}
                 aria-label={`Paso ${index + 1}: ${flowStepLabels[step]}`}
-                className={`relative flex w-full flex-col gap-1.5 rounded-[var(--radius-sm)] py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)] disabled:cursor-not-allowed lg:flex-row lg:items-center lg:gap-3 lg:px-3 lg:py-2 ${isActive ? "lg:bg-[var(--color-tonal-bg)]" : ""}`}
+                className={`relative flex w-full flex-col gap-1.5 rounded-[var(--radius-sm)] py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)] disabled:cursor-not-allowed lg:flex-row lg:items-center lg:gap-3 lg:px-3 lg:py-2 ${isActive ? "lg:bg-[var(--color-tonal-bg)]" : ""}`}
               >
                 <span
                   aria-hidden="true"
