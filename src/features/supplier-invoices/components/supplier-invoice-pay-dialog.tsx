@@ -21,12 +21,14 @@ export function SupplierInvoicePayDialog({
   row,
   onPaid,
 }: {
-  row: Pick<SupplierInvoiceRow, "id" | "label" | "supplierName" | "pendingCents" | "supplierCategory">;
+  row: Pick<SupplierInvoiceRow, "id" | "label" | "supplierName" | "pendingCents" | "paidCents" | "supplierCategory">;
   onPaid: () => void;
 }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [values, setValues] = React.useState(() => newPayment(row.pendingCents));
+  // Kept from when the dialog opened, so a retry cannot record the same payment twice.
+  const [paidAtOpen, setPaidAtOpen] = React.useState(row.paidCents);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
   const askCategory = row.supplierCategory === null;
@@ -36,10 +38,12 @@ export function SupplierInvoicePayDialog({
     setError(null);
     const body = new FormData();
     for (const [key, value] of Object.entries(values)) body.set(key, value);
+    body.set("paidCents", String(paidAtOpen));
     try {
       const result = await paySupplierInvoiceAction(row.id, body);
       if (result.error) {
         setError(result.error);
+        router.refresh();
       } else {
         setOpen(false);
         onPaid();
@@ -61,6 +65,7 @@ export function SupplierInvoicePayDialog({
         aria-label={`Pagar factura ${row.label}`}
         onClick={() => {
           setValues(newPayment(row.pendingCents));
+          setPaidAtOpen(row.paidCents);
           setError(null);
           setOpen(true);
         }}

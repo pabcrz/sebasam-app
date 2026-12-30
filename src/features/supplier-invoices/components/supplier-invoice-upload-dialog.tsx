@@ -18,12 +18,15 @@ import {
 } from "@/components/ui";
 import { invoiceLabel } from "@/features/invoices/status";
 import { formatCents, formatShortDate } from "@/features/quotes/lib/format";
+import { supplierInvoiceCoverage } from "../status";
 import { newPayment, PaymentFields, type PaymentValues } from "./payment-fields";
 
 type Preview = {
   cfdi: { uuid: string; series: string | null; folio: string | null; issuedAt: string; totalCents: number; paymentMethod: "PUE" | "PPD" };
   supplierName: string;
   knownCategory: string | null;
+  /** Already paid, only for a cancelled invoice being uploaded again. */
+  paidCents: number;
   warnings: string[];
 };
 
@@ -90,6 +93,7 @@ export function SupplierInvoiceUploadDialog() {
   }
 
   const askCategory = preview !== null && preview.knownCategory === null;
+  const coverage = preview ? supplierInvoiceCoverage(preview.cfdi.totalCents, preview.paidCents) : null;
 
   return (
     <>
@@ -139,11 +143,13 @@ export function SupplierInvoiceUploadDialog() {
                     <Label htmlFor={`${id}-due`}>Fecha límite de pago (opcional)</Label>
                     <Input id={`${id}-due`} type="date" value={dueDate} disabled={loading} onChange={(event) => setDueDate(event.target.value)} />
                   </div>
-                  <label className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-main)]">
-                    <Checkbox checked={payment !== null} disabled={loading}
-                      onCheckedChange={(checked) => setPayment(checked ? newPayment(preview.cfdi.totalCents) : null)} />
-                    Ya la pagué
-                  </label>
+                  {coverage && coverage.status !== "PAID" ? (
+                    <label className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-main)]">
+                      <Checkbox checked={payment !== null} disabled={loading}
+                        onCheckedChange={(checked) => setPayment(checked ? newPayment(coverage.pendingCents) : null)} />
+                      Ya la pagué
+                    </label>
+                  ) : null}
                   {payment ? <PaymentFields values={payment} onChange={setPayment} askCategory={askCategory} disabled={loading} /> : null}
                 </>
               ) : null}

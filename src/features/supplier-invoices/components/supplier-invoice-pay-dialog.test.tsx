@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 import { SupplierInvoicePayDialog } from "./supplier-invoice-pay-dialog";
 
 const onPaid = vi.fn();
-const row = { id: "i1", label: "F-1", supplierName: "Refacciones", pendingCents: 250050, supplierCategory: "PARTS_PURCHASE" as const };
+const row = { id: "i1", label: "F-1", supplierName: "Refacciones", pendingCents: 250050, paidCents: 1200, supplierCategory: "PARTS_PURCHASE" as const };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -36,6 +36,7 @@ describe("SupplierInvoicePayDialog", () => {
     const [id, data] = paySupplierInvoiceAction.mock.calls[0] as [string, FormData];
     expect(id).toBe("i1");
     expect(data.get("amount")).toBe("1000");
+    expect(data.get("paidCents")).toBe("1200");
     expect(data.get("spentAt")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(refresh).toHaveBeenCalled();
   });

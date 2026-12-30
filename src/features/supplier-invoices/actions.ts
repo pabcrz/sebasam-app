@@ -19,8 +19,11 @@ export async function cancelSupplierInvoiceAction(invoiceId: string) {
 /** The message is returned, not thrown: production hides thrown messages and the dialog has to show it. */
 export async function paySupplierInvoiceAction(invoiceId: string, formData: FormData): Promise<{ error?: string }> {
   const { profile } = await requireExpenseRole();
+  const paid = formData.get("paidCents");
+  // A missing value must not read as zero paid.
+  const expectedPaidCents = typeof paid === "string" && paid !== "" ? Number(paid) : Number.NaN;
   try {
-    await paySupplierInvoice({ invoiceId, ...paymentFromForm(formData), actorId: profile.id });
+    await paySupplierInvoice({ invoiceId, ...paymentFromForm(formData), expectedPaidCents, actorId: profile.id });
   } catch (error) {
     if (error instanceof SupplierInvoiceError) return { error: error.message };
     throw error;

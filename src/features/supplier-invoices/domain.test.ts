@@ -5,7 +5,8 @@ const { db, storeInvoiceFile, parseCfdi } = vi.hoisted(() => ({
   db: {
     supplierInvoice: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     expenseSupplier: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
-    expense: { create: vi.fn() },
+    expense: { create: vi.fn(), aggregate: vi.fn(), findFirst: vi.fn() },
+    $queryRaw: vi.fn(),
     expenseCategoryShare: { findUnique: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -54,6 +55,8 @@ function suppliers(...rows: Array<{ id: string; name: string; rfc: string | null
   );
 }
 
+const alreadyPaid = (cents: number) => db.expense.aggregate.mockResolvedValue({ _sum: { amountCents: cents || null } });
+
 beforeEach(() => {
   vi.clearAllMocks();
   process.env.BUSINESS_RFCS = "eku9003173c9";
@@ -66,6 +69,8 @@ beforeEach(() => {
   db.expenseSupplier.create.mockImplementation(async ({ data }: { data: object }) => ({ id: "s-new", category: null, ...data }));
   db.expenseSupplier.update.mockResolvedValue({});
   db.expense.create.mockResolvedValue({ id: "e1" });
+  db.expense.findFirst.mockResolvedValue(null);
+  alreadyPaid(0);
   db.expenseCategoryShare.findUnique.mockResolvedValue(null);
   db.$transaction.mockImplementation((callback: (tx: typeof db) => unknown) => callback(db));
   storeInvoiceFile.mockImplementation(async (_bytes: Uint8Array, kind: string) => `stored.${kind}`);
@@ -74,7 +79,7 @@ beforeEach(() => {
 describe("previewSupplierInvoice", () => {
   it("returns the invoice and what is known about the supplier, storing nothing", async () => {
     suppliers(supplier);
-    await expect(previewSupplierInvoice({ xml })).resolves.toEqual({ cfdi, supplierName: "Refacciones", knownCategory: "MATERIALS_PURCHASE", warnings: [] });
+    await expect(previewSupplierInvoice({ xml })).resolves.toEqual({ cfdi, supplierName: "Refacciones", knownCategory: "MATERIALS_PURCHASE", paidCents: 0, warnings: [] });
     expect(storeInvoiceFile).not.toHaveBeenCalled();
     expect(db.supplierInvoice.create).not.toHaveBeenCalled();
     expect(db.expenseSupplier.create).not.toHaveBeenCalled();
@@ -194,7 +199,7 @@ describe("registerSupplierInvoice", () => {
     await registerSupplierInvoice({ xml });
     expect(db.supplierInvoice.create).not.toHaveBeenCalled();
     expect(db.supplierInvoice.update).toHaveBeenCalledWith({
-      where: { id: "inv1" },
+      where: { id: "inv1", cancelledAt: { not: null } },
       data: expect.objectContaining({ cancelledAt: null, lines: { deleteMany: {}, create: expect.any(Array) } }),
     });
   });
@@ -210,7 +215,7 @@ describe("paySupplierInvoice", () => {
 
   it("creates the linked expense, even above the pending balance, and remembers the chosen category", async () => {
     db.supplierInvoice.findUnique.mockResolvedValue(invoice);
-    await expect(paySupplierInvoice({ ...payment, amountCents: 9_999_999, invoiceId: "inv1" })).resolves.toEqual({ expenseId: "e1" });
+    await expect(paySupplierInvoice({ ...payment, amountCents: 9_999_999, invoiceId: "inv1", expectedPaidCents: 0 })).resolves.toEqual({ expenseId: "e1" });
     expect(db.expense.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ supplierInvoiceId: "inv1", amountCents: 9_999_999 }) }));
     expect(db.expenseSupplier.update).toHaveBeenCalledWith({ where: { id: "s1" }, data: { category: "PARTS_PURCHASE" } });
   });
@@ -220,7 +225,7 @@ describe("paySupplierInvoice", () => {
     ["a cancelled invoice", { ...invoice, cancelledAt: new Date() }, "La factura está cancelada."],
   ])("refuses %s", async (_label, row, message) => {
     db.supplierInvoice.findUnique.mockResolvedValue(row);
-    await expect(paySupplierInvoice({ ...payment, invoiceId: "inv1" })).rejects.toThrow(message);
+    await expect(paySupplierInvoice({ ...payment, invoiceId: "inv1", expectedPaidCents: 0 })).rejects.toThrow(message);
     expect(db.expense.create).not.toHaveBeenCalled();
   });
 });
@@ -234,5 +239,67 @@ describe("cancelSupplierInvoice", () => {
   it("refuses an invoice that is missing or already cancelled", async () => {
     db.supplierInvoice.updateMany.mockResolvedValue({ count: 0 });
     await expect(cancelSupplierInvoice("inv1")).rejects.toThrow("La factura no existe o ya está cancelada.");
+  });
+});
+
+describe("never counting a cost twice", () => {
+  const invoice = { id: "inv1", cancelledAt: null, supplier: { id: "s1", name: "Refacciones", category: "PARTS_PURCHASE" } };
+
+  it("refuses a repeated payment because the paid amount moved", async () => {
+    db.supplierInvoice.findUnique.mockResolvedValue(invoice);
+    alreadyPaid(500000);
+    await expect(paySupplierInvoice({ ...payment, invoiceId: "inv1", expectedPaidCents: 0 })).rejects.toThrow(
+      "El saldo de esta factura cambió; actualiza la página.",
+    );
+    expect(db.expense.create).not.toHaveBeenCalled();
+  });
+
+  it("locks the invoice before reading what was paid", async () => {
+    db.supplierInvoice.findUnique.mockResolvedValue(invoice);
+    await paySupplierInvoice({ ...payment, invoiceId: "inv1", expectedPaidCents: 0 });
+    expect(db.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(db.expense.aggregate.mock.invocationCallOrder[0]);
+    expect(db.expense.aggregate).toHaveBeenCalledWith({ where: { supplierInvoiceId: "inv1", deletedAt: null }, _sum: { amountCents: true } });
+  });
+
+  it("says what a cancelled invoice had already been paid", async () => {
+    db.supplierInvoice.findUnique.mockResolvedValue({ id: "inv1", cancelledAt: new Date() });
+    alreadyPaid(400000);
+    const preview = await previewSupplierInvoice({ xml });
+    expect(preview.paidCents).toBe(400000);
+    expect(preview.warnings).toContain("Esta factura ya tiene $4,000.00 pagados.");
+  });
+
+  it("refuses another payment when reactivating a paid invoice", async () => {
+    db.supplierInvoice.findUnique.mockResolvedValue({ id: "inv1", cancelledAt: new Date() });
+    alreadyPaid(1160000);
+    await expect(registerSupplierInvoice({ xml, payment })).rejects.toThrow("Esta factura ya está pagada; no registres otro pago.");
+    expect(storeInvoiceFile).not.toHaveBeenCalled();
+  });
+
+  it("reactivates only a still cancelled invoice", async () => {
+    db.supplierInvoice.findUnique.mockResolvedValue({ id: "inv1", cancelledAt: new Date() });
+    db.supplierInvoice.update.mockRejectedValue(Object.assign(new Error("gone"), { code: "P2025" }));
+    await expect(registerSupplierInvoice({ xml })).rejects.toThrow("Esta factura ya está registrada.");
+    expect(db.supplierInvoice.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "inv1", cancelledAt: { not: null } } }));
+  });
+
+  it("warns about a matching expense already captured in Gastos", async () => {
+    suppliers(supplier);
+    db.expense.findFirst.mockResolvedValue({ amountCents: 1160000, spentAt: new Date("2026-12-02T00:00:00.000Z") });
+    const { warnings } = await previewSupplierInvoice({ xml });
+    expect(warnings).toEqual([
+      "En Gastos ya hay un gasto con factura de $11,600.00 del 2 dic 2026. Si es esta compra, bórralo ahí y registra el pago desde esta factura para no contarlo dos veces.",
+    ]);
+    expect(db.expense.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          deletedAt: null,
+          supplierInvoiceId: null,
+          invoiceStatus: "INVOICED",
+          amountCents: { gte: 1159900, lte: 1160100 },
+          OR: [{ supplierId: "s1" }, { spentAt: { gte: expect.any(Date), lte: expect.any(Date) } }],
+        }),
+      }),
+    );
   });
 });

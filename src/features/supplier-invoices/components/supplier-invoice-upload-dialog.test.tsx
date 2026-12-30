@@ -11,6 +11,7 @@ const preview = {
   cfdi: { uuid: "3FA85F64-5717-4562-B3FC-2C963F66AFA6", series: "F", folio: "88", issuedAt: "2026-11-30T16:15:00.000Z", totalCents: 1160000, paymentMethod: "PPD" },
   supplierName: "Refacciones",
   knownCategory: "PARTS_PURCHASE",
+  paidCents: 0,
   warnings: [] as string[],
 };
 
@@ -71,6 +72,21 @@ describe("SupplierInvoiceUploadDialog", () => {
     await user.click(screen.getByRole("checkbox", { name: "Ya la pagué" }));
     expect(screen.getByRole("combobox", { name: "Categoría" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirmar factura" })).toBeDisabled();
+  });
+
+  it("defaults the payment to what is left of a reactivated invoice", async () => {
+    fetchMock.mockImplementation(async () => answer({ preview: { ...preview, paidCents: 400000 } }));
+    const user = userEvent.setup();
+    await review(user);
+    await user.click(screen.getByRole("checkbox", { name: "Ya la pagué" }));
+    expect(screen.getByLabelText("Monto pagado")).toHaveValue("7600.00");
+  });
+
+  it("does not offer to pay an invoice that is already paid", async () => {
+    fetchMock.mockImplementation(async () => answer({ preview: { ...preview, paidCents: 1160000 } }));
+    const user = userEvent.setup();
+    await review(user);
+    expect(screen.queryByRole("checkbox", { name: "Ya la pagué" })).not.toBeInTheDocument();
   });
 
   it("shows the server's message", async () => {

@@ -16,7 +16,7 @@ import { cancelSupplierInvoiceAction, paySupplierInvoiceAction } from "./actions
 
 function form(fields: Record<string, string> = {}) {
   const data = new FormData();
-  for (const [key, value] of Object.entries({ amount: "500", spentAt: "2026-12-05", paymentMethod: "", category: "OTHER", ...fields })) data.set(key, value);
+  for (const [key, value] of Object.entries({ amount: "500", spentAt: "2026-12-05", paymentMethod: "", category: "OTHER", paidCents: "1200", ...fields })) data.set(key, value);
   return data;
 }
 
@@ -29,9 +29,14 @@ beforeEach(() => {
 describe("supplier invoice actions", () => {
   it("pays with the amount read in pesos and refreshes both pages", async () => {
     await expect(paySupplierInvoiceAction("inv1", form())).resolves.toEqual({});
-    expect(paySupplierInvoice).toHaveBeenCalledWith({ invoiceId: "inv1", amountCents: 50000, spentAt: "2026-12-05", paymentMethod: null, category: "OTHER", actorId: "u1" });
+    expect(paySupplierInvoice).toHaveBeenCalledWith({ invoiceId: "inv1", amountCents: 50000, spentAt: "2026-12-05", paymentMethod: null, category: "OTHER", expectedPaidCents: 1200, actorId: "u1" });
     expect(revalidatePath).toHaveBeenCalledWith("/admin/facturas/proveedores");
     expect(revalidatePath).toHaveBeenCalledWith("/admin/balance");
+  });
+
+  it("never reads a missing paid amount as zero", async () => {
+    await paySupplierInvoiceAction("inv1", form({ paidCents: "" }));
+    expect(paySupplierInvoice.mock.lastCall?.[0].expectedPaidCents).toBeNaN();
   });
 
   it("returns the domain message instead of throwing", async () => {
