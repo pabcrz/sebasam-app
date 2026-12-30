@@ -98,11 +98,13 @@ describe("QuoteBuilder", () => {
     const description = screen.getByLabelText("Descripción", { selector: "input" });
     expect(description).toHaveAttribute("placeholder", "Ej. Bajar dos muelles");
 
-    await user.click(within(screen.getByRole("group", { name: "Tipo del concepto 1" })).getByRole("button", { name: "Material" }));
+    await user.click(screen.getByRole("combobox", { name: "Tipo del concepto 1" }));
+    await user.click(screen.getByRole("option", { name: "Material" }));
     expect(description).toHaveAttribute("placeholder", "Ej. Bujes o perchas");
     expect(description).not.toHaveAttribute("placeholder", "Ej. Bajar dos muelles");
 
-    await user.click(within(screen.getByRole("group", { name: "Tipo del concepto 1" })).getByRole("button", { name: "Refacciones" }));
+    await user.click(screen.getByRole("combobox", { name: "Tipo del concepto 1" }));
+    await user.click(screen.getByRole("option", { name: "Refacciones" }));
     expect(description).toHaveAttribute("placeholder", "Ej. Tensores o balancines");
     expect(description).not.toHaveAttribute("placeholder", "Ej. Bajar dos muelles");
   });
@@ -1057,7 +1059,8 @@ describe("QuoteBuilder", () => {
     await fillClientStep(user)();
     await user.click(screen.getByRole("button", { name: "Siguiente" }));
 
-    await user.click(within(screen.getByRole("group", { name: "Tipo del concepto 1" })).getByRole("button", { name: "Material" }));
+    await user.click(screen.getByRole("combobox", { name: "Tipo del concepto 1" }));
+    await user.click(screen.getByRole("option", { name: "Material" }));
 
     const [quantityInput] = screen.getAllByLabelText(/cantidad/i);
 
@@ -1298,7 +1301,8 @@ describe("QuoteBuilder", () => {
 
     await fillClientStep(user)();
     await user.click(screen.getByRole("button", { name: "Siguiente" }));
-    await user.click(within(screen.getByRole("group", { name: "Tipo del concepto 1" })).getByRole("button", { name: "Otro" }));
+    await user.click(screen.getByRole("combobox", { name: "Tipo del concepto 1" }));
+    await user.click(screen.getByRole("option", { name: "Otro" }));
     await fillItemsStep(user)();
     await user.click(screen.getByRole("switch", { name: "Incluir en nómina / comisión" }));
     await user.clear(screen.getByRole("spinbutton", { name: "Porcentaje de comisión" }));
@@ -1464,7 +1468,7 @@ describe("QuoteBuilder", () => {
     await user.click(screen.getByRole("button", { name: "Siguiente" }));
     await user.type(screen.getByLabelText("Descripción", { selector: "input" }), "Precio por confirmar");
 
-    expect(screen.queryByText("1 completos")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^1 completo/)).not.toBeInTheDocument();
 
     await user.click(screen.getByTestId("concept-summary-0"));
 
@@ -1504,7 +1508,7 @@ describe("QuoteBuilder", () => {
     const summary = screen.getByTestId("concept-summary-0");
 
     expect(summary).toHaveTextContent("Cambio de aceite");
-    expect(summary).toHaveTextContent("$850.00");
+    expect(screen.getByTestId("concept-total-0")).toHaveTextContent("$850.00");
     expect(document.querySelector('input[name="sections.0.items.0.description"]')).toHaveValue("cambio de aceite");
     expect(screen.getByRole("button", { name: "Reordenar concepto 1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Duplicar concepto 1" })).toBeInTheDocument();
@@ -1550,7 +1554,7 @@ describe("QuoteBuilder", () => {
     expect(quantityInput.parentElement).toHaveClass("min-w-0");
     expect(unitPriceInput.parentElement).toHaveClass("min-w-0");
     expect(screen.getByLabelText("Precio unitario")).toHaveAccessibleDescription("Importe en pesos mexicanos.");
-    expect(screen.queryByText("Importe")).not.toBeInTheDocument();
+    expect(screen.getByText("Importe")).toBeInTheDocument();
     expect(screen.getByTestId("currency-prefix-0")).toHaveTextContent("$");
     expect(screen.getByTestId("concept-total-0")).toHaveTextContent("$850.00");
     expect(quantityPriceRow.parentElement).not.toHaveTextContent("1 × $850.00");

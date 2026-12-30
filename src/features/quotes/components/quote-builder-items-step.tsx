@@ -182,7 +182,7 @@ export function QuoteBuilderItemsStep({
           <h3 className="min-w-0 font-semibold text-[var(--color-text-main)]">Conceptos</h3>
           <div className="flex flex-wrap items-center gap-2">
             {completeItemsCount > 0 ? (
-              <Badge variant="info">{completeItemsCount} completos</Badge>
+              <Badge variant="info">{completeItemsCount} {completeItemsCount === 1 ? "completo" : "completos"}</Badge>
             ) : null}
             {isTableLayout ? addSectionButton : null}
           </div>
