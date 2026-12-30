@@ -4,6 +4,7 @@ import { Button, Input, PageHeader, StatTile } from "@/components/ui";
 import { InvoicesTabs } from "@/features/invoices/components/invoices-tabs";
 import { formatCents } from "@/features/quotes/lib/format";
 import { SupplierInvoiceList } from "@/features/supplier-invoices/components/supplier-invoice-list";
+import { SupplierInvoiceUploadDialog } from "@/features/supplier-invoices/components/supplier-invoice-upload-dialog";
 import { listSupplierInvoices, type SupplierInvoiceListStatus } from "@/features/supplier-invoices/queries";
 
 export const metadata: Metadata = { title: "Facturas de proveedores" };
@@ -40,7 +41,7 @@ export default async function ProveedoresPage({ searchParams }: { searchParams: 
 
   return (
     <section className="mx-auto grid w-full max-w-6xl gap-4 px-4 py-6 md:gap-6 md:px-6 md:py-10">
-      <PageHeader title="Facturas" subtitle="Lo que se debe a proveedores" />
+      <PageHeader title="Facturas" subtitle="Lo que se debe a proveedores" primaryAction={<SupplierInvoiceUploadDialog />} />
       <InvoicesTabs active="proveedores" />
 
       <StatTile

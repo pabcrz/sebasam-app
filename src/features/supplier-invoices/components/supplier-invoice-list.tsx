@@ -6,6 +6,7 @@ import { Badge, Button, ConfirmDialog, type BadgeVariant } from "@/components/ui
 import { formatCents } from "@/features/quotes/lib/format";
 import { cancelSupplierInvoiceAction } from "../actions";
 import type { SupplierInvoiceRow } from "../queries";
+import { SupplierInvoicePayDialog } from "./supplier-invoice-pay-dialog";
 
 const STATUS: Record<SupplierInvoiceRow["status"], { label: string; variant: BadgeVariant }> = {
   PENDING: { label: "Pendiente", variant: "warning" },
@@ -22,6 +23,7 @@ export function SupplierInvoiceList({ rows, emptyMessage }: { rows: SupplierInvo
   const [cancelling, setCancelling] = React.useState<SupplierInvoiceRow | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [paid, setPaid] = React.useState(false);
 
   if (rows.length === 0) {
     return <p className="py-10 text-center text-sm text-[var(--color-text-muted)]">{emptyMessage}</p>;
@@ -29,6 +31,7 @@ export function SupplierInvoiceList({ rows, emptyMessage }: { rows: SupplierInvo
 
   return (
     <>
+      {paid ? <p role="status" className="text-sm text-[var(--color-text-main)]">Pago registrado.</p> : null}
       {error ? <p role="alert" className="text-sm text-[var(--color-danger)]">{error}</p> : null}
       <ul className="grid gap-3 lg:grid-cols-2">
         {rows.map((row) => {
@@ -58,6 +61,7 @@ export function SupplierInvoiceList({ rows, emptyMessage }: { rows: SupplierInvo
               <div className="flex flex-wrap items-center gap-3">
                 <a className="underline" href={file("xml")} target="_blank" rel="noreferrer">XML</a>
                 {row.hasPdf ? <a className="underline" href={file("pdf")} target="_blank" rel="noreferrer">PDF</a> : null}
+                {row.status !== "PAID" ? <SupplierInvoicePayDialog row={row} onPaid={() => setPaid(true)} /> : null}
                 <Button
                   type="button"
                   variant="ghost"

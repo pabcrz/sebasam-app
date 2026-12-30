@@ -7,7 +7,7 @@ const { listSupplierInvoices, cancelSupplierInvoiceAction } = vi.hoisted(() => (
   cancelSupplierInvoiceAction: vi.fn(),
 }));
 vi.mock("@/features/supplier-invoices/queries", () => ({ listSupplierInvoices }));
-vi.mock("@/features/supplier-invoices/actions", () => ({ cancelSupplierInvoiceAction }));
+vi.mock("@/features/supplier-invoices/actions", () => ({ cancelSupplierInvoiceAction, paySupplierInvoiceAction: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 import ProveedoresPage from "./page";
@@ -77,6 +77,13 @@ describe("ProveedoresPage", () => {
     expect(cancelSupplierInvoiceAction).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Cancelar factura" }));
     expect(cancelSupplierInvoiceAction).toHaveBeenCalledWith("i1");
+  });
+
+  it("offers to upload, and to pay only what is not paid", async () => {
+    await renderPage();
+    expect(screen.getByRole("button", { name: "Subir factura" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pagar factura F-1" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pagar factura F-2" })).not.toBeInTheDocument();
   });
 
   it("says so when there are no invoices yet", async () => {

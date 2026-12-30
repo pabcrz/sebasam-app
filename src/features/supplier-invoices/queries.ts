@@ -1,3 +1,4 @@
+import type { ExpenseCategory } from "@/generated/prisma/client";
 import { invoiceLabel, type InvoiceStatus } from "@/features/invoices/status";
 import { requireExpenseRole } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +10,8 @@ export type SupplierInvoiceRow = {
   id: string;
   supplierId: string;
   supplierName: string;
+  /** Usual expense category of the supplier; null until one is chosen. */
+  supplierCategory: ExpenseCategory | null;
   label: string;
   issuedAt: Date;
   dueDate: Date | null;
@@ -53,7 +56,7 @@ export async function listSupplierInvoices(input: { status: SupplierInvoiceListS
       totalCents: true,
       pdfPath: true,
       supplierId: true,
-      supplier: { select: { name: true } },
+      supplier: { select: { name: true, category: true } },
     },
   });
   const sums = invoices.length
@@ -76,6 +79,7 @@ export async function listSupplierInvoices(input: { status: SupplierInvoiceListS
           id: invoice.id,
           supplierId: invoice.supplierId,
           supplierName: invoice.supplier.name,
+          supplierCategory: invoice.supplier.category,
           label: invoiceLabel(invoice),
           issuedAt: invoice.issuedAt,
           dueDate: invoice.dueDate,
