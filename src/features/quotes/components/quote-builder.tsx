@@ -208,6 +208,9 @@ export function QuoteBuilder({
   );
 
   const currentStepIndex = steps.indexOf(step);
+  // An existing quote is already complete, so every step is one tap away.
+  const [furthestStepIndex, setFurthestStepIndex] = React.useState(isEdit ? steps.length - 1 : 0);
+  if (currentStepIndex > furthestStepIndex) setFurthestStepIndex(currentStepIndex);
   const { completeItemsCount, discountCents, subtotalCents, taxCents, totalCents } =
     selectQuoteBuilderSummary(builderState);
   const selectedCustomer = customerOptions.find((customer) => customer.id === customerId);
@@ -478,21 +481,22 @@ export function QuoteBuilder({
     setExpandedItemRowId((current) => current === rowId ? null : rowId);
   }
 
-  function goToNext() {
+  /** Validates and normalizes one step; false (with its error shown) keeps the user there. */
+  function passStep(step: Step): boolean {
     if (step === "items") {
       const allItems = sections.flatMap((s) => s.items);
       const firstInvalidIndex = allItems.findIndex((item, index) => validateItemValue(item, index));
 
       if (firstInvalidIndex !== -1) {
         setStepError(null);
-        return;
+        return false;
       }
 
       const normalizedSecs = normalizeSections(sections);
 
       if (normalizedSecs.length === 0 || normalizedSecs.every((s) => s.items.length === 0)) {
         setStepError("Ingresa al menos un concepto completo.");
-        return;
+        return false;
       }
 
       if (isWorkshopDirect && isCompleted) {
@@ -501,7 +505,7 @@ export function QuoteBuilder({
         );
         if (hasMissingPrice) {
           setStepError("Completa los precios válidos de todos los conceptos antes de finalizar el trabajo.");
-          return;
+          return false;
         }
       }
 
@@ -514,27 +518,41 @@ export function QuoteBuilder({
 
       if (error) {
         setStepError(error);
-        return;
+        return false;
       }
 
       if (step === "client" && isWorkshopDirect && !masterId) {
         setStepError("El maestro responsable es obligatorio.");
-        return;
+        return false;
       }
 
       if (step === "notes" && isWorkshopDirect && isSundayOperationalDate(operationalDate)) {
         setStepError("No se pueden registrar trabajos en domingo. Selecciona una fecha válida de lunes a sábado.");
-        return;
+        return false;
       }
 
       setStepError(null);
     }
 
-    const nextIndex = currentStepIndex + 1;
+    return true;
+  }
 
-    if (nextIndex < steps.length) {
-      setStep(steps[nextIndex]);
+  function goToNext() {
+    const nextStep = steps[currentStepIndex + 1];
+    if (passStep(step) && nextStep) setStep(nextStep);
+  }
+
+  // Jumping ahead runs the same checks as "Siguiente" for every step it skips.
+  function goToStep(target: Step) {
+    const targetIndex = steps.indexOf(target);
+    for (let index = currentStepIndex; index < targetIndex; index++) {
+      if (!passStep(steps[index])) {
+        setStep(steps[index]);
+        return;
+      }
     }
+    setStepError(null);
+    setStep(target);
   }
 
   function goToPrevious() {
@@ -689,7 +707,7 @@ export function QuoteBuilder({
   const subtitleContent = (
     <p className="truncate text-xs text-[var(--color-text-muted)]">{`Paso ${currentStepIndex + 1} de ${steps.length} · ${flowStepLabels[step]}${isDraftSaved ? " · Borrador guardado" : ""}`}</p>
   );
-  const progress = <QuoteBuilderProgress current={step} onChange={setStep} summaries={stepSummaries} completed={stepCompleted} />;
+  const progress = <QuoteBuilderProgress current={step} onChange={goToStep} furthestIndex={furthestStepIndex} summaries={stepSummaries} completed={stepCompleted} />;
   // The full-screen flow shows the step name in its header; elsewhere it goes under the bars.
   const stepperContent = fullScreen ? progress : (
     <div className="grid gap-2">

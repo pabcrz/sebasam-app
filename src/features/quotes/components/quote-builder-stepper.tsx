@@ -3,6 +3,8 @@ import { flowStepLabels, Step, steps } from "./quote-builder-shared";
 export interface QuoteBuilderProgressProps {
   current: Step;
   onChange?: (step: Step) => void;
+  /** Highest step already visited: the user can jump back and forth up to it. */
+  furthestIndex: number;
   /** Desktop row: one line under each step name, for example "Mónica Granados · ECO 42". */
   summaries: Record<Step, string>;
   /** Desktop row: a complete step shows a green ✓ instead of its number. */
@@ -11,9 +13,9 @@ export interface QuoteBuilderProgressProps {
 
 /**
  * Quote flow steps: one bar per step on phone; from 1024px a row of four steps with a dot,
- * the name and a one-line summary. Completed and current steps stay tappable (shortcuts back).
+ * the name and a one-line summary. Visited steps stay tappable (shortcuts both ways).
  */
-export function QuoteBuilderProgress({ current, onChange, summaries, completed }: QuoteBuilderProgressProps) {
+export function QuoteBuilderProgress({ current, onChange, furthestIndex, summaries, completed }: QuoteBuilderProgressProps) {
   const currentIndex = steps.indexOf(current);
 
   return (
@@ -21,7 +23,7 @@ export function QuoteBuilderProgress({ current, onChange, summaries, completed }
       <ol className="grid grid-cols-4 gap-2">
         {steps.map((step, index) => {
           const isActive = step === current;
-          const isReached = index <= currentIndex;
+          const isReached = index <= Math.max(currentIndex, furthestIndex);
           const isDone = completed[step];
 
           return (
@@ -36,7 +38,7 @@ export function QuoteBuilderProgress({ current, onChange, summaries, completed }
               >
                 <span
                   aria-hidden="true"
-                  className={`block h-1.5 w-full rounded-full transition-colors lg:hidden ${isReached ? "bg-[var(--color-primary)]" : "bg-[var(--color-border-light)]"}`}
+                  className={`block h-1.5 w-full rounded-full transition-colors lg:hidden ${index <= currentIndex ? "bg-[var(--color-primary)]" : isReached ? "bg-[var(--color-primary)]/40" : "bg-[var(--color-border-light)]"}`}
                 />
                 <span
                   aria-hidden="true"
