@@ -41,6 +41,13 @@ describe("FacturasPage", () => {
     expect(within(paid).queryByText(/Por cobrar/)).not.toBeInTheDocument();
   });
 
+  it("shows the tabs with customers as current", async () => {
+    await renderPage();
+    const tabs = screen.getByRole("navigation", { name: "Tipo de factura" });
+    expect(within(tabs).getByRole("link", { name: "Clientes" })).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: "Proveedores" })).toHaveAttribute("href", "/admin/facturas/proveedores");
+  });
+
   it("opens each note in the month it belongs to", async () => {
     await renderPage();
     const link = within(screen.getByRole("listitem", { name: "Flotilla Dos, factura A-11" })).getByRole("link", { name: "Nota N-002" });

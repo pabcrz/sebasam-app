@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Button, Input, PageHeader, StatTile } from "@/components/ui";
 import { InvoiceList } from "@/features/invoices/components/invoice-list";
+import { InvoicesTabs } from "@/features/invoices/components/invoices-tabs";
 import { listInvoicing, type InvoiceListStatus } from "@/features/invoices/queries";
 import { formatCents } from "@/features/quotes/lib/format";
 
@@ -39,6 +40,7 @@ export default async function FacturasPage({ searchParams }: { searchParams: Pro
   return (
     <section className="mx-auto grid w-full max-w-6xl gap-4 px-4 py-6 md:gap-6 md:px-6 md:py-10">
       <PageHeader title="Facturas" subtitle="Lo facturado y su cobro" />
+      <InvoicesTabs active="clientes" />
 
       <StatTile
         label="Por cobrar facturado"
