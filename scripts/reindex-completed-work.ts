@@ -4,17 +4,12 @@
  *
  * Usage: pnpm assistant:reindex
  */
+import "dotenv/config";
 import { reindexCompletedWorkKnowledge } from "../src/features/completed-work-knowledge/service";
 import { reindexQuotePriceReferences } from "../src/features/quote-price-reference/service";
 import { createGeminiProvider, ProviderError } from "../src/features/historical/provider";
 
 async function main() {
-  try {
-    process.loadEnvFile();
-  } catch {
-    // .env es opcional; las variables faltantes se reportan como errores de config.
-  }
-
   let provider;
   try {
     provider = createGeminiProvider();
