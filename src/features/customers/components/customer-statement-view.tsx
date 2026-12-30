@@ -37,6 +37,8 @@ type CustomerStatementViewProps = {
     method: string,
     invoiceId?: string,
   ) => Promise<{ payment: { amountCents: number; createdAt?: Date }; paidCents: number; remainingCents: number }>;
+  /** Same contract as recordPaymentAction, keyed by the sale note id. */
+  recordSalePaymentAction?: CustomerStatementViewProps["recordPaymentAction"];
 };
 
 type StatementNoteFilter = "all" | "pending" | "overdue" | "paid";
@@ -96,7 +98,8 @@ function ClabeCopyButton({ bankName, clabe }: { bankName: string; clabe: string 
   );
 }
 
-export function CustomerStatementView({ statement, recordPaymentAction, invoicings = [] }: CustomerStatementViewProps) {
+export function CustomerStatementView({ statement, recordPaymentAction,
+  recordSalePaymentAction, invoicings = [] }: CustomerStatementViewProps) {
   const [selectedQuote, setSelectedQuote] = React.useState<QuotePreviewSummary | null>(null);
   const [imageOpen, setImageOpen] = React.useState(false);
   const [noteFilter, setNoteFilter] = React.useState<StatementNoteFilter>("all");
@@ -127,7 +130,9 @@ export function CustomerStatementView({ statement, recordPaymentAction, invoicin
   const visibleNotes = filterStatementNotes(notes, noteFilter);
 
   function renderDirectPaymentAction(note: CustomerDetailedStatement["notes"][number]) {
-    if (!recordPaymentAction || note.remainingCents <= 0) return null;
+    const action = note.workOrderId ? recordPaymentAction : recordSalePaymentAction;
+    if (!action || note.remainingCents <= 0) return null;
+    const targetId = note.workOrderId ?? note.id;
     const payableInvoices = (invoicings.find((invoicing) => invoicing.payableNoteId === note.payableNoteId)?.invoices ?? [])
       .filter((invoice) => invoice.status !== "PAID")
       .map((invoice) => ({ id: invoice.id, label: invoiceLabel(invoice), pendingCents: invoice.pendingCents }));
@@ -136,8 +141,8 @@ export function CustomerStatementView({ statement, recordPaymentAction, invoicin
       <CashPaymentDialog
         action={(amount, operationKey, method, invoiceId) =>
           invoiceId
-            ? recordPaymentAction(note.workOrderId, amount, operationKey, method, invoiceId)
-            : recordPaymentAction(note.workOrderId, amount, operationKey, method)
+            ? action(targetId, amount, operationKey, method, invoiceId)
+            : action(targetId, amount, operationKey, method)
         }
         invoices={payableInvoices}
         quoteNumber={note.number}
@@ -393,7 +398,7 @@ export function CustomerStatementView({ statement, recordPaymentAction, invoicin
                       className="flex flex-wrap items-center justify-end gap-1.5"
                       onClick={(event) => event.stopPropagation()}
                     >
-                      {view === "pending" && note.remainingCents > 0 && availableCreditCents > 0 ? (
+                      {view === "pending" && note.workOrderId && note.remainingCents > 0 && availableCreditCents > 0 ? (
                         <ApplyCreditDialog
                           customerId={customer.id}
                           workOrderId={note.workOrderId}
@@ -404,7 +409,7 @@ export function CustomerStatementView({ statement, recordPaymentAction, invoicin
                       ) : null}
                       {renderDirectPaymentAction(note)}
                       <PrintActionButton
-                        url={`/admin/notas/${note.workOrderId}/print?returnTo=${encodeURIComponent(statementHref)}`}
+                        url={`/admin/notas/${note.id}/print?returnTo=${encodeURIComponent(statementHref)}`}
                         variant="ghost"
                         size="sm"
                         className="min-h-[44px] min-w-[44px] p-0 text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] flex items-center justify-center"
@@ -483,7 +488,7 @@ export function CustomerStatementView({ statement, recordPaymentAction, invoicin
                           className="flex items-center justify-end gap-1.5"
                           onClick={(event) => event.stopPropagation()}
                         >
-                          {view === "pending" && note.remainingCents > 0 && availableCreditCents > 0 ? (
+                          {view === "pending" && note.workOrderId && note.remainingCents > 0 && availableCreditCents > 0 ? (
                             <ApplyCreditDialog
                               customerId={customer.id}
                               workOrderId={note.workOrderId}
@@ -494,7 +499,7 @@ export function CustomerStatementView({ statement, recordPaymentAction, invoicin
                           ) : null}
                           {renderDirectPaymentAction(note)}
                           <PrintActionButton
-                            url={`/admin/notas/${note.workOrderId}/print?returnTo=${encodeURIComponent(statementHref)}`}
+                            url={`/admin/notas/${note.id}/print?returnTo=${encodeURIComponent(statementHref)}`}
                             variant="ghost"
                             size="sm"
                             className="min-h-[44px] min-w-[44px] p-0 text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] flex items-center justify-center"

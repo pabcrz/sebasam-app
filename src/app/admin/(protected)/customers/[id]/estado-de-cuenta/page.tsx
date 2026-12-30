@@ -4,7 +4,7 @@ import { isAdminRole, requireOperationalRole } from "@/lib/auth/session";
 import { parseCustomerStatementParams } from "@/features/customers/customer-statement";
 import { getCustomerDetailedStatement } from "@/features/customers/customer-statement-queries";
 import { CustomerStatementView } from "@/features/customers/components/customer-statement-view";
-import { recordPaymentAction } from "@/features/payments/actions";
+import { recordPayableNotePaymentAction, recordPaymentAction } from "@/features/payments/actions";
 import { getNoteInvoicing } from "@/features/invoices/queries";
 
 type PageProps = {
@@ -44,7 +44,7 @@ export default async function CustomerStatementPage({ params, searchParams }: Pa
     <CustomerStatementView
       statement={statement}
       invoicings={invoicings}
-      {...(isAdminRole(profile.role) ? { recordPaymentAction } : {})}
+      {...(isAdminRole(profile.role) ? { recordPaymentAction, recordSalePaymentAction: recordPayableNotePaymentAction } : {})}
     />
   );
 }

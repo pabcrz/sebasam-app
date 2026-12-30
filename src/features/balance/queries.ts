@@ -1,7 +1,7 @@
 import { requireOperationalRole } from "@/lib/auth/session";
 import {
   aggregateReceivablesByCustomer,
-  listReceivableWorkOrders,
+  listReceivableNotes,
   sumCollectedPayments,
 } from "@/features/dashboard/queries";
 import { getDashboardPeriodRanges } from "@/features/dashboard/period";
@@ -10,16 +10,16 @@ import type { BalanceSnapshot, CollectedPeriod } from "./types";
 
 const PERIODS: DashboardPeriodKey[] = ["week", "month", "year"];
 
-/** Reuses the dashboard's sources and rules: collected = PAID payments, receivable = completed notes minus active applications. */
+/** Reuses the dashboard's sources and rules: collected = PAID payments, receivable = completed and sale notes minus active applications. */
 export async function getBalanceSnapshot(now = new Date()): Promise<BalanceSnapshot> {
   await requireOperationalRole();
 
   const ranges = getDashboardPeriodRanges(now);
-  const [week, month, year, workOrders] = await Promise.all([
+  const [week, month, year, notes] = await Promise.all([
     sumCollectedPayments(ranges.week),
     sumCollectedPayments(ranges.month),
     sumCollectedPayments(ranges.year),
-    listReceivableWorkOrders(),
+    listReceivableNotes(),
   ]);
   const sums = { week, month, year };
 
@@ -35,7 +35,7 @@ export async function getBalanceSnapshot(now = new Date()): Promise<BalanceSnaps
     ]),
   ) as BalanceSnapshot["collected"];
 
-  const customers = aggregateReceivablesByCustomer(workOrders, now);
+  const customers = aggregateReceivablesByCustomer(notes, now);
   return {
     generatedAt: now,
     collected,

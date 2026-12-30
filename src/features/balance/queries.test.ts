@@ -5,7 +5,7 @@ import { getBalanceSnapshot } from "./queries";
 
 vi.mock("@/lib/auth/session", () => ({ requireOperationalRole: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { workOrder: { findMany: vi.fn() }, payment: { aggregate: vi.fn() } },
+  prisma: { workOrder: { findMany: vi.fn() }, payableNote: { findMany: vi.fn() }, payment: { aggregate: vi.fn() } },
 }));
 
 const now = new Date("2026-08-19T14:00:00.000Z");
@@ -30,6 +30,28 @@ describe("getBalanceSnapshot", () => {
       note("a", "2026-08-05T18:00:00.000Z", 100_000, 40_000),
       note("b", "2026-09-30T18:00:00.000Z", 20_000),
     ] as never);
+    vi.mocked(prisma.payableNote.findMany).mockResolvedValue([] as never);
+  });
+
+  it("adds what is still owed on issued sale notes, which have no work order", async () => {
+    const { quote, paymentApplications } = note("c", "2026-09-30T18:00:00.000Z", 50_000, 10_000);
+    vi.mocked(prisma.payableNote.findMany).mockResolvedValue([
+      { issuedAt: new Date("2026-08-01T18:00:00.000Z"), paymentDueDate: null, quote, paymentApplications },
+    ] as never);
+
+    const snapshot = await getBalanceSnapshot(now);
+
+    expect(snapshot.receivables.totalCents).toBe(120_000);
+    // Without an agreed date the sale falls due from the day it was issued.
+    expect(snapshot.receivables.customers.find((customer) => customer.customerId === "c")).toMatchObject({ pendingBalanceCents: 40_000, isOverdue: true });
+    expect(prisma.payableNote.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { kind: "SALE", status: "ISSUED", quote: { customerId: { not: null } } },
+        include: expect.objectContaining({
+          paymentApplications: expect.objectContaining({ where: { reversedAt: null, payment: { status: "PAID", reversedAt: null } } }),
+        }),
+      }),
+    );
   });
 
   it("keeps what was collected and what is receivable as separate figures", async () => {

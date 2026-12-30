@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CustomerDetailedStatement } from "../customer-statement-queries";
 import { CustomerStatementView } from "./customer-statement-view";
 
-const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
+const { pushMock, printDocumentUrl } = vi.hoisted(() => ({ pushMock: vi.fn(), printDocumentUrl: vi.fn() }));
+
+vi.mock("@/features/quotes/lib/print-document", () => ({ printDocumentUrl }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), replace: pushMock, push: vi.fn() }),
@@ -93,6 +95,31 @@ describe("CustomerStatementView", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("charges and prints a sale note by its own id, without offering customer credit", async () => {
+    const user = userEvent.setup();
+    const recordPaymentAction = vi.fn();
+    const recordSalePaymentAction = vi.fn().mockResolvedValue({ payment: { amountCents: 100 }, paidCents: 100, remainingCents: 19900 });
+    render(
+      <CustomerStatementView
+        statement={{ ...baseStatement, notes: [{ ...baseStatement.notes[0], id: "note-1", workOrderId: null, payableNoteId: "note-1" }] }}
+        recordPaymentAction={recordPaymentAction}
+        recordSalePaymentAction={recordSalePaymentAction}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: /aplicar saldo a favor a nota/i })).not.toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Imprimir nota OT-001" })[0]);
+    expect(printDocumentUrl).toHaveBeenCalled();
+    expect(printDocumentUrl.mock.calls[0][0]).toContain("/admin/notas/note-1/print");
+    await user.click(screen.getAllByRole("button", { name: /registrar abono para ot-001/i })[0]);
+    await user.type(screen.getByRole("textbox", { name: /monto recibido/i }), "1");
+    await user.click(screen.getByRole("button", { name: "Registrar pago" }));
+
+    await waitFor(() => expect(recordSalePaymentAction).toHaveBeenCalled());
+    expect(recordSalePaymentAction.mock.calls[0][0]).toBe("note-1");
+    expect(recordPaymentAction).not.toHaveBeenCalled();
   });
 
   it("renders customer details, financial cards, and table of notes", () => {

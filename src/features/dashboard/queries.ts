@@ -16,7 +16,7 @@ import type {
   WeeklyPayrollEstimate,
 } from "./types";
 
-type ReceivableWorkOrder = {
+type ReceivableNote = {
   completedAt: Date | null;
   paymentDueDate: Date | null;
   quote: {
@@ -37,27 +37,27 @@ type ReceivableWorkOrder = {
 };
 
 export function aggregateReceivablesByCustomer(
-  workOrders: ReceivableWorkOrder[],
+  notes: ReceivableNote[],
   now = new Date(),
 ): ReceivableCustomer[] {
   const customers = new Map<string, ReceivableCustomer>();
 
-  for (const workOrder of workOrders) {
-    const customer = workOrder.quote.customer;
+  for (const note of notes) {
+    const customer = note.quote.customer;
     if (!customer) continue;
 
     const totalCents = getEffectiveSettlementTotals(
-      workOrder.quote,
-      workOrder.quote.settlementAgreement,
+      note.quote,
+      note.quote.settlementAgreement,
     ).totalCents;
-    const appliedCents = workOrder.paymentApplications.reduce((sum, application) => sum + application.amountCents, 0);
+    const appliedCents = note.paymentApplications.reduce((sum, application) => sum + application.amountCents, 0);
     const pendingBalanceCents = Math.max(0, totalCents - appliedCents);
     if (pendingBalanceCents === 0) continue;
 
-    const dueDate = workOrder.paymentDueDate
-      ?? workOrder.quote.paymentDueDate
-      ?? (workOrder.completedAt ? calculateDefaultPaymentDueDate(workOrder.completedAt) : null);
-    const oldestUnpaidDate = dueDate ?? workOrder.completedAt;
+    const dueDate = note.paymentDueDate
+      ?? note.quote.paymentDueDate
+      ?? (note.completedAt ? calculateDefaultPaymentDueDate(note.completedAt) : null);
+    const oldestUnpaidDate = dueDate ?? note.completedAt;
     const existing = customers.get(customer.id);
     const isOverdue = isNoteOverdue({ paymentDueDate: dueDate, pendingBalanceCents, now });
 
@@ -96,29 +96,44 @@ export function sumCollectedPayments(range: { startDate: Date; endDate: Date }) 
   });
 }
 
-/** Completed notes of a customer with their active payment applications: the source of every receivable figure. */
-export function listReceivableWorkOrders() {
-  return prisma.workOrder.findMany({
-    where: {
-      status: WorkOrderStatus.COMPLETED,
-      quote: { customerId: { not: null } },
-    },
+/**
+ * Source of every receivable figure: completed work orders plus issued sale notes (which have
+ * no work order), each with its active payment applications.
+ */
+export async function listReceivableNotes(): Promise<ReceivableNote[]> {
+  const quote = {
     include: {
-      quote: {
-        include: {
-          customer: { select: { id: true, name: true } },
-          settlementAgreement: true,
-        },
-      },
-      paymentApplications: {
-        where: {
-          reversedAt: null,
-          payment: { status: PaymentStatus.PAID, reversedAt: null },
-        },
-        select: { amountCents: true },
-      },
+      customer: { select: { id: true, name: true } },
+      settlementAgreement: true,
     },
-  });
+  } as const;
+  const paymentApplications = {
+    where: {
+      reversedAt: null,
+      payment: { status: PaymentStatus.PAID, reversedAt: null },
+    },
+    select: { amountCents: true },
+  } as const;
+
+  const [workOrders, saleNotes] = await Promise.all([
+    prisma.workOrder.findMany({
+      where: {
+        status: WorkOrderStatus.COMPLETED,
+        quote: { customerId: { not: null } },
+      },
+      include: { quote, paymentApplications },
+    }),
+    prisma.payableNote.findMany({
+      where: { kind: "SALE", status: "ISSUED", quote: { customerId: { not: null } } },
+      include: { quote, paymentApplications },
+    }),
+  ]);
+
+  return [
+    ...workOrders,
+    // The query filters on the quote, so it is always there; a sale is delivered when issued.
+    ...saleNotes.map((note) => ({ ...note, quote: note.quote!, completedAt: note.issuedAt })),
+  ];
 }
 
 /** Quotes stored before a vehicle row existed keep their unit in the snapshot JSON. */
@@ -150,7 +165,7 @@ export async function getOperationalDashboardSnapshot(now = new Date()): Promise
     ],
   };
 
-  const [draftQuotesCount, sentQuotesCount, approvedQuotesCount, activeExecutionCount, stoppedActiveCount, receivableWorkOrders, oldestApprovedQuote] = await Promise.all([
+  const [draftQuotesCount, sentQuotesCount, approvedQuotesCount, activeExecutionCount, stoppedActiveCount, receivableNotes, oldestApprovedQuote] = await Promise.all([
     prisma.quote.count({
       where: {
         deletedAt: null,
@@ -177,7 +192,7 @@ export async function getOperationalDashboardSnapshot(now = new Date()): Promise
         onHoldAt: { not: null },
       },
     }),
-    listReceivableWorkOrders(),
+    listReceivableNotes(),
     prisma.quote.findFirst({
       where: approvedUnassignedWhere,
       orderBy: [{ approvedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
@@ -201,7 +216,7 @@ export async function getOperationalDashboardSnapshot(now = new Date()): Promise
     activeExecutionCount,
     stoppedActiveCount,
   };
-  const receivables = aggregateReceivablesByCustomer(receivableWorkOrders, now);
+  const receivables = aggregateReceivablesByCustomer(receivableNotes, now);
 
   // 2. Payments Collected per Period (grouped by createdAt for status=PAID)
   const [weekPayments, monthPayments, yearPayments] = await Promise.all([

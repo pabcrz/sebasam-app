@@ -22,7 +22,10 @@ vi.mock("@/features/customers/customer-statement-queries", () => ({
 vi.mock("@/features/payments/actions", () => ({
   applyCustomerCreditAction: vi.fn(),
   recordPaymentAction: vi.fn(),
+  recordPayableNotePaymentAction: vi.fn(),
 }));
+
+vi.mock("@/features/invoices/queries", () => ({ getNoteInvoicing: vi.fn(async () => new Map()) }));
 
 vi.mock("react-hot-toast", () => ({
   default: {
@@ -154,6 +157,23 @@ describe("CustomerStatementView", () => {
   it.each(["ADMIN", "SUPER_ADMIN"])("passes the payment action for the %s role", async (role) => {
     requireOperationalRoleMock.mockResolvedValue({ profile: { role } });
     getCustomerDetailedStatementMock.mockResolvedValue(mockStatement);
+
+    render(
+      await CustomerStatementPage({
+        params: Promise.resolve({ id: "cust-1" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+
+    expect(screen.getAllByRole("button", { name: /registrar abono para ot-001/i })).toHaveLength(2);
+  });
+
+  it("lets an admin charge a sale note, which has no work order", async () => {
+    requireOperationalRoleMock.mockResolvedValue({ profile: { role: "ADMIN" } });
+    getCustomerDetailedStatementMock.mockResolvedValue({
+      ...mockStatement,
+      notes: [{ ...mockStatement.notes[0], id: "note-1", workOrderId: null, payableNoteId: "note-1" }],
+    });
 
     render(
       await CustomerStatementPage({
