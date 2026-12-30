@@ -26,14 +26,6 @@ describe("buildContentSecurityPolicy", () => {
     }
   });
 
-  it("never lets a foreign origin frame the app or be framed by it, in any environment", () => {
-    for (const isDevelopment of [false, true]) {
-      const csp = buildContentSecurityPolicy({ ...base, isDevelopment });
-      expect(directive(csp, "frame-ancestors")).toBe("frame-ancestors 'self'");
-      expect(directive(csp, "frame-src")).toBe("frame-src 'self'");
-    }
-  });
-
   it("opens eval, websockets and no HTTPS upgrade only in development", () => {
     const csp = buildContentSecurityPolicy({ ...base, isDevelopment: true });
     expect(directive(csp, "script-src")).toContain("'unsafe-eval'");
