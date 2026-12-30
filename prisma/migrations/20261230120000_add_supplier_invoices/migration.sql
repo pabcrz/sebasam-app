@@ -38,6 +38,7 @@ CREATE TABLE "SupplierInvoiceLine" (
     "unit" TEXT,
     "unitPrice" DECIMAL(18,6) NOT NULL,
     "totalCents" INTEGER NOT NULL,
+    "discountCents" INTEGER NOT NULL DEFAULT 0,
     "sortOrder" INTEGER NOT NULL DEFAULT 0,
 
     CONSTRAINT "SupplierInvoiceLine_pkey" PRIMARY KEY ("id")

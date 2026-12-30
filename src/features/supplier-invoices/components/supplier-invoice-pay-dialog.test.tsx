@@ -41,9 +41,14 @@ describe("SupplierInvoicePayDialog", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("asks for a category only when the supplier has none", async () => {
+  it("shows the supplier's usual category and requires one when there is none", async () => {
+    await open();
+    expect(screen.getByRole("combobox", { name: "Categoría" })).toHaveTextContent("Refacciones compradas");
+    expect(screen.getByRole("button", { name: "Registrar pago" })).toBeEnabled();
+  });
+
+  it("cannot register without a category", async () => {
     await open({ supplierCategory: null });
-    expect(screen.getByRole("combobox", { name: "Categoría" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Registrar pago" })).toBeDisabled();
   });
 
@@ -53,5 +58,9 @@ describe("SupplierInvoicePayDialog", () => {
     await user.click(screen.getByRole("button", { name: "Registrar pago" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("La factura está cancelada.");
     expect(onPaid).not.toHaveBeenCalled();
+    // Refreshing now could drop the row and this dialog with its message.
+    expect(refresh).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(refresh).toHaveBeenCalled();
   });
 });

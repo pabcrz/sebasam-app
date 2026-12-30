@@ -46,7 +46,7 @@ describe("parseCfdi", () => {
       receiverRfc: "XEXX010101000",
       receiverName: "CLIENTE DE PRUEBA",
       issuerName: "TALLER DE PRUEBA",
-      lines: [{ description: "Servicio de taller", quantity: "1", unit: "E48", unitPrice: "10000.00", totalCents: 1000000 }],
+      lines: [{ description: "Servicio de taller", quantity: "1", unit: "E48", unitPrice: "10000.00", totalCents: 1000000, discountCents: 0 }],
       subtotalCents: 1000000,
       totalCents: 1147500,
       withheldCents: 12500,
@@ -107,6 +107,10 @@ describe("parseCfdi", () => {
     const { lines } = parseCfdi(xml);
     expect(lines.map((line) => line.description)).toEqual(["Tornillo", "Tuerca", "Rondana"]);
     expect(lines.map((line) => line.unit)).toEqual(["PIEZA", "H87", "H87"]);
+  });
+
+  it("reads the discount of a line", () => {
+    expect(parseCfdi(withConcepts(concept("Tornillo", "1.00", 'Descuento="1.25"'))).lines[0].discountCents).toBe(125);
   });
 
   it("keeps the decimals of a unit price", () => {

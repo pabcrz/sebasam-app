@@ -57,7 +57,7 @@ describe("SupplierInvoiceUploadDialog", () => {
     await review(user);
     await user.click(screen.getByRole("checkbox", { name: "Ya la pagué" }));
     expect(screen.getByLabelText("Monto pagado")).toHaveValue("11600.00");
-    expect(screen.queryByRole("combobox", { name: "Categoría" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Categoría" })).toHaveTextContent("Refacciones compradas");
     await user.click(screen.getByRole("button", { name: "Confirmar factura" }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(sent(1).get("paid")).toBe("1");

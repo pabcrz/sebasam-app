@@ -1215,6 +1215,8 @@ model SupplierInvoiceLine {
   unit        String?
   unitPrice   Decimal @db.Decimal(18, 6)
   totalCents  Int
+  /// The CFDI states the line amount before its discount.
+  discountCents Int   @default(0)
   sortOrder   Int     @default(0)
 
   invoice SupplierInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)

@@ -1,10 +1,11 @@
 import type { ExpenseCategory, Prisma } from "@/generated/prisma/client";
+import { EXPENSE_CATEGORY_LABELS } from "@/features/balance/expenses/categories";
 import { categoryShareFor } from "@/features/balance/expenses/category-shares";
 import { expenseInputSchema } from "@/features/balance/expenses/schemas";
 import { parseCfdi, type ParsedCfdi } from "@/features/invoices/cfdi";
 import { businessRfcs } from "@/features/invoices/domain";
 import { INVOICE_TOLERANCE_CENTS } from "@/features/invoices/status";
-import { storeInvoiceFile } from "@/features/invoices/storage";
+import { removeInvoiceFiles, storeInvoiceFile } from "@/features/invoices/storage";
 import { formatCents } from "@/features/quotes/lib/format";
 import { prisma } from "@/lib/prisma";
 import { supplierInvoiceCoverage } from "./status";
@@ -53,24 +54,24 @@ async function paidSoFar(client: Client, invoiceId: string) {
 }
 
 const ALREADY_PAID = "Esta factura ya está pagada; no registres otro pago.";
+const BALANCE_CHANGED = "El saldo de esta factura cambió. Cierra esta ventana, revisa el saldo y vuelve a intentar.";
 const DAY = 86_400_000;
 
 /**
- * An invoiced expense of the same amount that pays no invoice yet, from this supplier or near its date:
- * most likely this purchase already captured in Gastos, so paying it again would count the cost twice.
+ * An expense of the same amount, near the invoice date, that pays no invoice yet: maybe this purchase already
+ * captured in Gastos (often "Sin factura", when it was paid before the invoice arrived).
  */
-async function similarExpense(cfdi: ParsedCfdi, supplierId: string | undefined) {
+async function similarExpense(cfdi: ParsedCfdi) {
   const issued = cfdi.issuedAt.getTime();
   return prisma.expense.findFirst({
     where: {
       deletedAt: null,
       supplierInvoiceId: null,
-      invoiceStatus: "INVOICED",
       amountCents: { gte: cfdi.totalCents - INVOICE_TOLERANCE_CENTS, lte: cfdi.totalCents + INVOICE_TOLERANCE_CENTS },
-      OR: [...(supplierId ? [{ supplierId }] : []), { spentAt: { gte: new Date(issued - 15 * DAY), lte: new Date(issued + 60 * DAY) } }],
+      spentAt: { gte: new Date(issued - 45 * DAY), lte: new Date(issued + 60 * DAY) },
     },
     orderBy: { spentAt: "desc" },
-    select: { amountCents: true, spentAt: true },
+    select: { amountCents: true, spentAt: true, category: true, supplier: true },
   });
 }
 
@@ -158,11 +159,11 @@ export async function previewSupplierInvoice(input: { xml: Uint8Array }): Promis
   const warnings: string[] = [];
   if (reactivateId) warnings.push("Esta factura estaba cancelada; se volverá a activar.");
   if (paidCents > 0) warnings.push(`Esta factura ya tiene ${formatCents(paidCents)} pagados.`);
-  const similar = await similarExpense(cfdi, supplier?.id);
+  const similar = await similarExpense(cfdi);
   if (similar) {
     const date = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(similar.spentAt);
     warnings.push(
-      `En Gastos ya hay un gasto con factura de ${formatCents(similar.amountCents)} del ${date}. Si es esta compra, bórralo ahí y registra el pago desde esta factura para no contarlo dos veces.`,
+      `En Gastos ya hay un gasto de ${formatCents(similar.amountCents)} del ${date} (${EXPENSE_CATEGORY_LABELS[similar.category]}, ${similar.supplier ?? "sin proveedor"}). Si es esta compra, bórralo ahí y registra el pago desde esta factura para no contarlo dos veces.`,
     );
   }
 
@@ -190,12 +191,16 @@ export async function registerSupplierInvoice(input: {
   if (payment && supplierInvoiceCoverage(cfdi.totalCents, paidCents).status === "PAID") throw new SupplierInvoiceError(ALREADY_PAID);
   if (payment && !payment.category && !(await findSupplier(prisma, cfdi))?.category) throw new SupplierInvoiceError(NO_CATEGORY);
 
-  const xmlPath = await storeInvoiceFile(input.xml, "xml", "supplier-invoices");
-  const pdfPath = input.pdf ? await storeInvoiceFile(input.pdf, "pdf", "supplier-invoices") : null;
+  const stored: string[] = [];
+  const store = async (bytes: Uint8Array, kind: "xml" | "pdf") => {
+    const path = await storeInvoiceFile(bytes, kind, "supplier-invoices");
+    stored.push(path);
+    return path;
+  };
   const lines = cfdi.lines.map((line, sortOrder) => ({ ...line, sortOrder }));
 
-  try {
-    return await prisma.$transaction(async (tx) => {
+  const save = (xmlPath: string, pdfPath: string | null) =>
+    prisma.$transaction(async (tx) => {
       const supplier = await resolveSupplier(tx, cfdi);
       const data = {
         uuid: cfdi.uuid,
@@ -209,9 +214,10 @@ export async function registerSupplierInvoice(input: {
         totalCents: cfdi.totalCents,
         withheldCents: cfdi.withheldCents,
         paymentMethod: cfdi.paymentMethod,
-        dueDate,
         xmlPath,
-        pdfPath,
+        // Reactivating without a new PDF or due date keeps the stored ones.
+        ...(pdfPath || !reactivateId ? { pdfPath } : {}),
+        ...(dueDate || !reactivateId ? { dueDate } : {}),
         uploadedById: input.actorId ?? null,
       };
       const invoice = reactivateId
@@ -222,11 +228,22 @@ export async function registerSupplierInvoice(input: {
           })
         : await tx.supplierInvoice.create({ data: { ...data, lines: { create: lines } } });
       // Checked again inside the transaction: the row just written is locked, so no payment can slip in.
-      if (payment && reactivateId && (await paidSoFar(tx, invoice.id)) !== paidCents) throw new SupplierInvoiceError(ALREADY_PAID);
+      if (payment && reactivateId && (await paidSoFar(tx, invoice.id)) !== paidCents) throw new SupplierInvoiceError(BALANCE_CHANGED);
       if (payment) await createPayment(tx, { invoiceId: invoice.id, supplier, payment, actorId: input.actorId });
       return { invoiceId: invoice.id };
     });
+
+  try {
+    const xmlPath = await store(input.xml, "xml");
+    const pdfPath = input.pdf ? await store(input.pdf, "pdf") : null;
+    return await save(xmlPath, pdfPath).catch(async (error: { code?: string }) => {
+      // Two new invoices of one new supplier can collide creating it: unless this invoice exists, try once more.
+      if (error.code !== "P2002") throw error;
+      if (await prisma.supplierInvoice.findUnique({ where: { uuid: cfdi.uuid }, select: { id: true } })) throw error;
+      return save(xmlPath, pdfPath);
+    });
   } catch (error) {
+    if (stored.length > 0) await removeInvoiceFiles(stored, "supplier-invoices");
     const code = (error as { code?: string }).code;
     if (code === "P2002" || code === "P2025") throw new SupplierInvoiceError(DUPLICATE);
     throw error;
@@ -252,7 +269,7 @@ export async function paySupplierInvoice(
     if (!invoice) throw new SupplierInvoiceError("La factura no existe.");
     if (invoice.cancelledAt) throw new SupplierInvoiceError("La factura está cancelada.");
     if ((await paidSoFar(tx, invoice.id)) !== input.expectedPaidCents) {
-      throw new SupplierInvoiceError("El saldo de esta factura cambió; actualiza la página.");
+      throw new SupplierInvoiceError(BALANCE_CHANGED);
     }
     return createPayment(tx, { invoiceId: invoice.id, supplier: invoice.supplier, payment, actorId: input.actorId });
   });

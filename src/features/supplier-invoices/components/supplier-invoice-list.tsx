@@ -25,13 +25,10 @@ export function SupplierInvoiceList({ rows, emptyMessage }: { rows: SupplierInvo
   const [error, setError] = React.useState<string | null>(null);
   const [paid, setPaid] = React.useState(false);
 
-  if (rows.length === 0) {
-    return <p className="py-10 text-center text-sm text-[var(--color-text-muted)]">{emptyMessage}</p>;
-  }
-
   return (
     <>
       {paid ? <p role="status" className="text-sm text-[var(--color-text-main)]">Pago registrado.</p> : null}
+      {rows.length === 0 ? <p className="py-10 text-center text-sm text-[var(--color-text-muted)]">{emptyMessage}</p> : null}
       {error ? <p role="alert" className="text-sm text-[var(--color-danger)]">{error}</p> : null}
       <ul className="grid gap-3 lg:grid-cols-2">
         {rows.map((row) => {
@@ -81,7 +78,11 @@ export function SupplierInvoiceList({ rows, emptyMessage }: { rows: SupplierInvo
         open={cancelling !== null}
         onOpenChange={(open) => { if (!open && !busy) setCancelling(null); }}
         title={`Cancelar factura ${cancelling?.label ?? ""}`}
-        description="La factura deja de contar en lo que se debe. Los pagos ya registrados se conservan en Gastos. No se cancela ante el SAT."
+        description={`La factura deja de contar en lo que se debe. Los pagos ya registrados se conservan en Gastos. No se cancela ante el SAT.${
+          cancelling?.paidCents
+            ? ` Tiene ${formatCents(cancelling.paidCents)} pagados: si vas a subir la factura corregida, borra ese gasto en Gastos y regístralo desde la nueva.`
+            : ""
+        }`}
         confirmLabel="Cancelar factura"
         cancelLabel="Volver"
         variant="danger"

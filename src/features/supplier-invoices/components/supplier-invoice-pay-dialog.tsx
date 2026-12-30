@@ -26,12 +26,11 @@ export function SupplierInvoicePayDialog({
 }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
-  const [values, setValues] = React.useState(() => newPayment(row.pendingCents));
+  const [values, setValues] = React.useState(() => newPayment(row.pendingCents, row.supplierCategory));
   // Kept from when the dialog opened, so a retry cannot record the same payment twice.
   const [paidAtOpen, setPaidAtOpen] = React.useState(row.paidCents);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
-  const askCategory = row.supplierCategory === null;
 
   async function submit() {
     setLoading(true);
@@ -43,7 +42,6 @@ export function SupplierInvoicePayDialog({
       const result = await paySupplierInvoiceAction(row.id, body);
       if (result.error) {
         setError(result.error);
-        router.refresh();
       } else {
         setOpen(false);
         onPaid();
@@ -56,6 +54,12 @@ export function SupplierInvoicePayDialog({
     }
   }
 
+  /** After a refusal the list is stale; refreshing only now keeps the message on screen until it is read. */
+  function close() {
+    setOpen(false);
+    if (error) router.refresh();
+  }
+
   return (
     <>
       <Button
@@ -64,7 +68,7 @@ export function SupplierInvoicePayDialog({
         size="sm"
         aria-label={`Pagar factura ${row.label}`}
         onClick={() => {
-          setValues(newPayment(row.pendingCents));
+          setValues(newPayment(row.pendingCents, row.supplierCategory));
           setPaidAtOpen(row.paidCents);
           setError(null);
           setOpen(true);
@@ -72,7 +76,14 @@ export function SupplierInvoicePayDialog({
       >
         Pagar
       </Button>
-      <Dialog open={open} onOpenChange={(next) => { if (!loading) setOpen(next); }}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (loading) return;
+          if (next) setOpen(true);
+          else close();
+        }}
+      >
         <DialogMobileContent className="max-w-md">
           <DialogMobileHeader>
             <DialogTitle>{`Pagar factura ${row.label}`}</DialogTitle>
@@ -81,11 +92,11 @@ export function SupplierInvoicePayDialog({
           </DialogMobileHeader>
           <DialogMobileBody>
             <div className="grid gap-4">
-              <PaymentFields values={values} onChange={setValues} askCategory={askCategory} disabled={loading} />
+              <PaymentFields values={values} onChange={setValues} disabled={loading} />
               {error ? <p role="alert" className="text-sm text-[var(--color-danger)]">{error}</p> : null}
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={loading}>Cancelar</Button>
-                <Button type="button" loading={loading} disabled={askCategory && !values.category} onClick={submit}>Registrar pago</Button>
+                <Button type="button" variant="outline" onClick={close} disabled={loading}>Cancelar</Button>
+                <Button type="button" loading={loading} disabled={!values.category} onClick={submit}>Registrar pago</Button>
               </DialogFooter>
             </div>
           </DialogMobileBody>

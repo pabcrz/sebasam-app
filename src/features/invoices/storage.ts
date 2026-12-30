@@ -26,6 +26,11 @@ export async function storeInvoiceFile(bytes: Uint8Array, kind: "xml" | "pdf", b
   return path;
 }
 
+/** Deletes files that ended up belonging to nothing. Best effort: a leftover file only costs storage. */
+export async function removeInvoiceFiles(paths: string[], bucket: InvoiceBucket = "customer-invoices") {
+  await createSupabaseAdminClient().storage.from(bucket).remove(paths).catch(() => undefined);
+}
+
 /** A link that opens the private file for one minute. */
 export async function invoiceFileUrl(path: string, bucket: InvoiceBucket = "customer-invoices") {
   const { data, error } = await createSupabaseAdminClient().storage.from(bucket).createSignedUrl(path, 60);

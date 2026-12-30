@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ParsedCfdi } from "@/features/invoices/cfdi";
 
-const { db, storeInvoiceFile, parseCfdi } = vi.hoisted(() => ({
+const { db, storeInvoiceFile, removeInvoiceFiles, parseCfdi } = vi.hoisted(() => ({
   db: {
     supplierInvoice: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     expenseSupplier: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
@@ -11,11 +11,12 @@ const { db, storeInvoiceFile, parseCfdi } = vi.hoisted(() => ({
     $transaction: vi.fn(),
   },
   storeInvoiceFile: vi.fn(),
+  removeInvoiceFiles: vi.fn(),
   parseCfdi: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
-vi.mock("@/features/invoices/storage", () => ({ storeInvoiceFile }));
+vi.mock("@/features/invoices/storage", () => ({ storeInvoiceFile, removeInvoiceFiles }));
 vi.mock("@/features/invoices/domain", () => ({
   businessRfcs: () => (process.env.BUSINESS_RFCS ?? "").split(",").map((rfc) => rfc.trim().toUpperCase()).filter(Boolean),
 }));
@@ -36,8 +37,8 @@ const cfdi: ParsedCfdi = {
   receiverRfc: "EKU9003173C9",
   receiverName: "TALLER DE PRUEBA",
   lines: [
-    { description: "Tornillo", quantity: "100", unit: "H87", unitPrice: "0.083333", totalCents: 833 },
-    { description: "Tuerca", quantity: "1", unit: null, unitPrice: "2.00", totalCents: 200 },
+    { description: "Tornillo", quantity: "100", unit: "H87", unitPrice: "0.083333", totalCents: 833, discountCents: 0 },
+    { description: "Tuerca", quantity: "1", unit: null, unitPrice: "2.00", totalCents: 200, discountCents: 0 },
   ],
   subtotalCents: 1000000,
   totalCents: 1160000,
@@ -127,8 +128,8 @@ describe("registerSupplierInvoice", () => {
         uploadedById: "u1",
         lines: {
           create: [
-            { description: "Tornillo", quantity: "100", unit: "H87", unitPrice: "0.083333", totalCents: 833, sortOrder: 0 },
-            { description: "Tuerca", quantity: "1", unit: null, unitPrice: "2.00", totalCents: 200, sortOrder: 1 },
+            { description: "Tornillo", quantity: "100", unit: "H87", unitPrice: "0.083333", totalCents: 833, discountCents: 0, sortOrder: 0 },
+            { description: "Tuerca", quantity: "1", unit: null, unitPrice: "2.00", totalCents: 200, discountCents: 0, sortOrder: 1 },
           ],
         },
       }),
@@ -205,6 +206,7 @@ describe("registerSupplierInvoice", () => {
   });
 
   it("reports a concurrent duplicate with the same message", async () => {
+    db.supplierInvoice.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "other" });
     db.supplierInvoice.create.mockRejectedValue(Object.assign(new Error("unique"), { code: "P2002" }));
     await expect(registerSupplierInvoice({ xml })).rejects.toThrow("Esta factura ya está registrada.");
   });
@@ -249,7 +251,7 @@ describe("never counting a cost twice", () => {
     db.supplierInvoice.findUnique.mockResolvedValue(invoice);
     alreadyPaid(500000);
     await expect(paySupplierInvoice({ ...payment, invoiceId: "inv1", expectedPaidCents: 0 })).rejects.toThrow(
-      "El saldo de esta factura cambió; actualiza la página.",
+      "El saldo de esta factura cambió. Cierra esta ventana, revisa el saldo y vuelve a intentar.",
     );
     expect(db.expense.create).not.toHaveBeenCalled();
   });
@@ -283,23 +285,61 @@ describe("never counting a cost twice", () => {
     expect(db.supplierInvoice.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "inv1", cancelledAt: { not: null } } }));
   });
 
-  it("warns about a matching expense already captured in Gastos", async () => {
+  it("warns about a similar expense in Gastos, saying whose it is", async () => {
     suppliers(supplier);
-    db.expense.findFirst.mockResolvedValue({ amountCents: 1160000, spentAt: new Date("2026-12-02T00:00:00.000Z") });
+    db.expense.findFirst.mockResolvedValue({ amountCents: 1160000, spentAt: new Date("2026-12-02T00:00:00.000Z"), category: "PARTS_PURCHASE", supplier: "Refacciones" });
     const { warnings } = await previewSupplierInvoice({ xml });
     expect(warnings).toEqual([
-      "En Gastos ya hay un gasto con factura de $11,600.00 del 2 dic 2026. Si es esta compra, bórralo ahí y registra el pago desde esta factura para no contarlo dos veces.",
+      "En Gastos ya hay un gasto de $11,600.00 del 2 dic 2026 (Refacciones compradas, Refacciones). Si es esta compra, bórralo ahí y registra el pago desde esta factura para no contarlo dos veces.",
     ]);
-    expect(db.expense.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          deletedAt: null,
-          supplierInvoiceId: null,
-          invoiceStatus: "INVOICED",
-          amountCents: { gte: 1159900, lte: 1160100 },
-          OR: [{ supplierId: "s1" }, { spentAt: { gte: expect.any(Date), lte: expect.any(Date) } }],
-        }),
-      }),
+  });
+
+  it("looks only near the invoice date, with or without factura", async () => {
+    suppliers(supplier);
+    await previewSupplierInvoice({ xml });
+    expect(db.expense.findFirst.mock.lastCall?.[0].where).toEqual({
+      deletedAt: null,
+      supplierInvoiceId: null,
+      amountCents: { gte: 1159900, lte: 1160100 },
+      spentAt: { gte: new Date("2026-10-16T16:15:00.000Z"), lte: new Date("2027-01-29T16:15:00.000Z") },
+    });
+  });
+
+  it("records no payment if the paid amount moves while reactivating", async () => {
+    db.supplierInvoice.findUnique.mockResolvedValue({ id: "inv1", cancelledAt: new Date() });
+    db.expense.aggregate.mockResolvedValueOnce({ _sum: { amountCents: null } }).mockResolvedValueOnce({ _sum: { amountCents: 500000 } });
+    await expect(registerSupplierInvoice({ xml, payment })).rejects.toThrow(
+      "El saldo de esta factura cambió. Cierra esta ventana, revisa el saldo y vuelve a intentar.",
     );
+    expect(db.expense.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("saving safely", () => {
+  it("keeps the stored PDF and due date when reactivating without them", async () => {
+    db.supplierInvoice.findUnique.mockResolvedValue({ id: "inv1", cancelledAt: new Date() });
+    await registerSupplierInvoice({ xml });
+    const { data } = db.supplierInvoice.update.mock.lastCall![0];
+    expect(data).not.toHaveProperty("pdfPath");
+    expect(data).not.toHaveProperty("dueDate");
+  });
+
+  it("tries again when two new invoices collide creating the same supplier", async () => {
+    db.supplierInvoice.create.mockRejectedValueOnce(Object.assign(new Error("supplier"), { code: "P2002" }));
+    await expect(registerSupplierInvoice({ xml })).resolves.toEqual({ invoiceId: "inv1" });
+    expect(db.supplierInvoice.create).toHaveBeenCalledTimes(2);
+    expect(removeInvoiceFiles).not.toHaveBeenCalled();
+  });
+
+  it("removes the files just stored when nothing was saved", async () => {
+    db.supplierInvoice.create.mockRejectedValue(new Error("database down"));
+    await expect(registerSupplierInvoice({ xml, pdf: xml })).rejects.toThrow("database down");
+    expect(removeInvoiceFiles).toHaveBeenCalledWith(["stored.xml", "stored.pdf"], "supplier-invoices");
+  });
+
+  it("removes the XML when the PDF cannot be stored", async () => {
+    storeInvoiceFile.mockResolvedValueOnce("stored.xml").mockRejectedValueOnce(new Error("storage"));
+    await expect(registerSupplierInvoice({ xml, pdf: xml })).rejects.toThrow("storage");
+    expect(removeInvoiceFiles).toHaveBeenCalledWith(["stored.xml"], "supplier-invoices");
   });
 });

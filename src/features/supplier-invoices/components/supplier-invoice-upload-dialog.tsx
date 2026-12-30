@@ -92,7 +92,6 @@ export function SupplierInvoiceUploadDialog() {
     }
   }
 
-  const askCategory = preview !== null && preview.knownCategory === null;
   const coverage = preview ? supplierInvoiceCoverage(preview.cfdi.totalCents, preview.paidCents) : null;
 
   return (
@@ -146,11 +145,11 @@ export function SupplierInvoiceUploadDialog() {
                   {coverage && coverage.status !== "PAID" ? (
                     <label className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-main)]">
                       <Checkbox checked={payment !== null} disabled={loading}
-                        onCheckedChange={(checked) => setPayment(checked ? newPayment(coverage.pendingCents) : null)} />
+                        onCheckedChange={(checked) => setPayment(checked ? newPayment(coverage.pendingCents, preview.knownCategory) : null)} />
                       Ya la pagué
                     </label>
                   ) : null}
-                  {payment ? <PaymentFields values={payment} onChange={setPayment} askCategory={askCategory} disabled={loading} /> : null}
+                  {payment ? <PaymentFields values={payment} onChange={setPayment} disabled={loading} /> : null}
                 </>
               ) : null}
 
@@ -163,7 +162,7 @@ export function SupplierInvoiceUploadDialog() {
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={loading}>Cancelar</Button>
                 {preview ? (
-                  <Button type="button" loading={loading} disabled={Boolean(payment && askCategory && !payment.category)} onClick={() => send(true)}>Confirmar factura</Button>
+                  <Button type="button" loading={loading} disabled={Boolean(payment && !payment.category)} onClick={() => send(true)}>Confirmar factura</Button>
                 ) : (
                   <Button type="button" loading={loading} disabled={!xml} onClick={() => send(false)}>Revisar factura</Button>
                 )}

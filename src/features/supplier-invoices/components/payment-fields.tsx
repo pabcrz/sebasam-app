@@ -6,22 +6,19 @@ import { EXPENSE_CATEGORIES, EXPENSE_PAYMENT_METHODS } from "@/features/balance/
 
 export type PaymentValues = { amount: string; spentAt: string; paymentMethod: string; category: string };
 
-/** A new payment: the given amount, today in Mexico City. */
-export function newPayment(cents: number): PaymentValues {
+/** A new payment: the given amount, today in Mexico City, and the supplier's usual category if it has one. */
+export function newPayment(cents: number, category: string | null): PaymentValues {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
-  return { amount: (cents / 100).toFixed(2), spentAt: today, paymentMethod: "", category: "" };
+  return { amount: (cents / 100).toFixed(2), spentAt: today, paymentMethod: "", category: category ?? "" };
 }
 
 export function PaymentFields({
   values,
   onChange,
-  askCategory,
   disabled,
 }: {
   values: PaymentValues;
   onChange: (values: PaymentValues) => void;
-  /** True when the supplier has no usual category yet, so one has to be chosen. */
-  askCategory: boolean;
   disabled: boolean;
 }) {
   const id = React.useId();
@@ -46,17 +43,15 @@ export function PaymentFields({
           </SelectContent>
         </Select>
       </div>
-      {askCategory ? (
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-category`}>Categoría</Label>
-          <Select value={values.category} onValueChange={(category) => set({ category })} disabled={disabled}>
-            <SelectTrigger id={`${id}-category`}><SelectValue placeholder="Elige una categoría" /></SelectTrigger>
-            <SelectContent>
-              {EXPENSE_CATEGORIES.map((category) => <SelectItem key={category.value} value={category.value}>{category.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-      ) : null}
+      <div className="grid gap-2">
+        <Label htmlFor={`${id}-category`}>Categoría</Label>
+        <Select value={values.category} onValueChange={(category) => set({ category })} disabled={disabled}>
+          <SelectTrigger id={`${id}-category`}><SelectValue placeholder="Elige una categoría" /></SelectTrigger>
+          <SelectContent>
+            {EXPENSE_CATEGORIES.map((category) => <SelectItem key={category.value} value={category.value}>{category.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
     </div>
   );
 }

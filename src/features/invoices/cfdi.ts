@@ -7,6 +7,7 @@ export type CfdiLine = {
   unit: string | null;
   unitPrice: string;
   totalCents: number;
+  discountCents: number;
 };
 
 export type ParsedCfdi = {
@@ -92,6 +93,7 @@ function readLines(root: Node): CfdiLine[] {
     unit: attr(concept, "Unidad") ?? attr(concept, "ClaveUnidad"),
     unitPrice: decimal(required(concept, "ValorUnitario")),
     totalCents: toCents(required(concept, "Importe")),
+    discountCents: toCents(attr(concept, "Descuento") ?? "0"),
   }));
 }
 
