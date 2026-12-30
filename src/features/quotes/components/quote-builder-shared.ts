@@ -30,14 +30,7 @@ export type SectionFormValue = {
 
 export const steps: Step[] = ["client", "items", "notes", "preview"];
 
-export const stepLabels: Record<Step, string> = {
-  client: "Cliente / Unidad",
-  items: "Conceptos",
-  notes: "Notas",
-  preview: "Revisar",
-};
-
-/** Full-screen quote flow names (progress bar, bottom bar context and next-step action). */
+/** Quote flow names (progress bar, bottom bar context and next-step action). */
 export const flowStepLabels: Record<Step, string> = {
   client: "Cliente y unidad",
   items: "Conceptos",

@@ -47,6 +47,13 @@ function fillNotesStep(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("QuoteBuilder", () => {
+  it("uses the same step bars outside the full-screen flow, with the step name", () => {
+    render(<QuoteBuilder customers={customers} createAction={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Paso 1: Cliente y unidad" })).toBeInTheDocument();
+    expect(screen.getByText("Paso 1 de 4 · Cliente y unidad")).toBeInTheDocument();
+  });
+
   it("keeps vehicle fields in default WORK mode and requires a master", async () => {
     const user = userEvent.setup();
     render(<QuoteBuilder customers={customers} masters={[{ id: "master-1", displayName: "Master One" }]} createAction={vi.fn()} mode="direct-note" />);
@@ -945,7 +952,7 @@ describe("QuoteBuilder", () => {
 
     expect(screen.getByLabelText("Descripción breve")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Paso 1: Cliente / Unidad" }));
+    await user.click(screen.getByRole("button", { name: "Paso 1: Cliente y unidad" }));
 
     expect(screen.getByRole("combobox", { name: /cliente/i })).toBeInTheDocument();
   });
