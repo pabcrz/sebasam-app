@@ -45,6 +45,8 @@ Los primeros snapshots del MVP se consultan en el historial de Git; para el trab
 
 `pnpm lint`, `pnpm typecheck` y `pnpm test:ui` cubren análisis y tests Vitest. `pnpm test:ui-contract` y `pnpm test:vehicle` ejecutan contratos específicos. `pnpm exec playwright test` usa las fixtures visuales de `tests/playwright`: no demuestra por sí solo un flujo autenticado contra la aplicación y base de datos reales. Ejecutar `pnpm build` cuando el alcance afecte el build.
 
+Las pruebas que escriben en PostgreSQL se omiten por defecto. Para correrlas, define `ALLOW_DB_TESTS=1` junto con `DATABASE_URL` y `DIRECT_URL` de una base local desechable; con una base remota fallan sin conectarse.
+
 La lista completa y autoritativa de comandos está en [package.json](./package.json). Los resultados de un informe antiguo no son verificaciones ejecutadas en tu checkout.
 
 <a id="environment-variables"></a>

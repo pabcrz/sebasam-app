@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertLocalPrismaUrls, assertNonEmptyFiles, pgConnectionEnv, readBackupDestination } from "./database-safety";
+import { assertLocalPrismaUrls, assertNonEmptyFiles, pgConnectionEnv, readBackupDestination, databaseTestUrl } from "./database-safety";
 
 const localUrl = "postgresql://user:password@localhost:5432/sebasam";
 
@@ -67,5 +67,24 @@ describe("pgConnectionEnv", () => {
     expect(() => pgConnectionEnv(undefined)).toThrow("DIRECT_URL is required");
     expect(() => pgConnectionEnv("mysql://u:p@host/db")).toThrow("not a valid PostgreSQL URL");
     expect(() => pgConnectionEnv("nope")).toThrow("not a valid PostgreSQL URL");
+  });
+});
+
+describe("databaseTestUrl", () => {
+  const local = "postgresql://user:password@localhost:5432/sebasam";
+  const remote = "postgresql://user:password@db.example.com:5432/sebasam";
+
+  it("keeps database tests off unless they are asked for", () => {
+    expect(databaseTestUrl({ DATABASE_URL: local, DIRECT_URL: local })).toBeUndefined();
+    expect(databaseTestUrl({ DATABASE_URL: remote, DIRECT_URL: remote })).toBeUndefined();
+  });
+
+  it("returns the local database when asked for", () => {
+    expect(databaseTestUrl({ ALLOW_DB_TESTS: "1", DATABASE_URL: local, DIRECT_URL: local })).toBe(local);
+  });
+
+  it("refuses a remote database even when asked for", () => {
+    expect(() => databaseTestUrl({ ALLOW_DB_TESTS: "1", DATABASE_URL: remote, DIRECT_URL: local })).toThrow("DATABASE_URL must use localhost");
+    expect(() => databaseTestUrl({ ALLOW_DB_TESTS: "1", DATABASE_URL: local, DIRECT_URL: remote })).toThrow("DIRECT_URL must use localhost");
   });
 });
