@@ -53,16 +53,16 @@ describe("quote builder concept layout (mobile)", () => {
     expect(screen.getByTestId("section-0")).toHaveClass("grid-cols-[minmax(0,1fr)]");
   });
 
-  it("lays the concept types out as an even two-column grid instead of scrolling", async () => {
+  it("changes the concept type from a compact selector", async () => {
     const user = userEvent.setup();
     await openItemsStep(user);
 
-    const types = screen.getByRole("group", { name: "Tipo del concepto 1" });
-    expect(types).toHaveClass("grid", "grid-cols-2", "overflow-visible");
-    expect(within(types).getByRole("button", { name: "Mano de obra" })).toHaveAttribute("aria-pressed", "true");
+    const type = screen.getByRole("combobox", { name: "Tipo del concepto 1" });
+    expect(type).toHaveTextContent("Mano de obra");
 
-    await user.click(within(types).getByRole("button", { name: "Material" }));
-    expect(within(types).getByRole("button", { name: "Material" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(type);
+    await user.click(screen.getByRole("option", { name: "Material" }));
+    expect(type).toHaveTextContent("Material");
     expect(typeInput(0)).toHaveValue("MATERIAL");
   });
 
@@ -82,7 +82,8 @@ describe("quote builder concept layout (mobile)", () => {
 
     expect(screen.queryByRole("switch", { name: "Incluir en nómina / comisión" })).not.toBeInTheDocument();
 
-    await user.click(within(screen.getByRole("group", { name: "Tipo del concepto 1" })).getByRole("button", { name: "Otro" }));
+    await user.click(screen.getByRole("combobox", { name: "Tipo del concepto 1" }));
+    await user.click(screen.getByRole("option", { name: "Otro" }));
     expect(screen.getByRole("switch", { name: "Incluir en nómina / comisión" })).toBeInTheDocument();
   });
 
@@ -295,10 +296,53 @@ describe("quote builder concept hierarchy (mobile, visual batch 3)", () => {
     expect(within(summary).getByText("2 × $250.00")).toBeInTheDocument();
   });
 
+  it("orders the open concept as description, amount, type, without repeating the summary", async () => {
+    const user = userEvent.setup();
+    await openItemsStep(user);
+    await user.type(screen.getByLabelText("Descripción", { selector: "input" }), "Granadas");
+    await user.type(screen.getByRole("spinbutton", { name: "Precio unitario" }), "250");
+
+    const summary = screen.getByTestId("concept-summary-0");
+    expect(summary).not.toHaveTextContent("Mano de obra");
+    expect(summary).not.toHaveTextContent("$250.00");
+
+    const inOrder = [
+      screen.getByLabelText("Descripción", { selector: "input" }),
+      screen.getByTestId("concept-total-0"),
+      screen.getByRole("combobox", { name: "Tipo del concepto 1" }),
+    ];
+    expect(screen.getByTestId("concept-total-0")).toHaveTextContent("$250.00");
+    inOrder.slice(1).forEach((node, i) => {
+      expect(inOrder[i].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+
+  it("marks an open Mano de obra concept as payroll, and no other type", async () => {
+    const user = userEvent.setup();
+    await openItemsStep(user);
+    await user.type(screen.getByLabelText("Descripción", { selector: "input" }), "Bajar muelles");
+
+    expect(screen.getByText("Nómina")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("combobox", { name: "Tipo del concepto 1" }));
+    await user.click(screen.getByRole("option", { name: "Material" }));
+    expect(screen.queryByText("Nómina")).not.toBeInTheDocument();
+  });
+
+  it("counts a single complete concept in singular", async () => {
+    const user = userEvent.setup();
+    await openItemsStep(user);
+    await user.type(screen.getByLabelText("Descripción", { selector: "input" }), "Granadas");
+    await user.type(screen.getByRole("spinbutton", { name: "Precio unitario" }), "250");
+
+    expect(screen.getByText("1 completo")).toBeInTheDocument();
+  });
+
   it("shows no Nómina marker for an Otro concept that is not in payroll", async () => {
     const user = userEvent.setup();
     await openItemsStep(user);
-    await user.click(within(screen.getByRole("group", { name: "Tipo del concepto 1" })).getByRole("button", { name: "Otro" }));
+    await user.click(screen.getByRole("combobox", { name: "Tipo del concepto 1" }));
+    await user.click(screen.getByRole("option", { name: "Otro" }));
     await user.type(screen.getByLabelText("Descripción", { selector: "input" }), "Permiso municipal");
     await user.type(screen.getByRole("spinbutton", { name: "Precio unitario" }), "80");
     await user.click(screen.getByRole("button", { name: "Listo" }));
@@ -326,7 +370,7 @@ describe("quote builder concept hierarchy (mobile, visual batch 3)", () => {
     await openItemsStep(user);
 
     const row = screen.getByTestId("concept-row-0");
-    expect(row).toHaveClass("bg-[var(--color-bg-soft)]", "px-3");
+    expect(row).toHaveClass("bg-[color-mix(in_srgb,var(--color-tonal-bg)_80%,var(--color-surface))]", "px-3");
     expect(row).not.toHaveClass("border");
     // The shade bleeds into the section card padding, so the content never moves inwards.
     const item = row.parentElement?.closest(".border-t");
@@ -339,6 +383,6 @@ describe("quote builder concept hierarchy (mobile, visual batch 3)", () => {
     expect(row).toHaveClass("bg-[var(--color-surface)]");
     expect(row).not.toHaveClass("px-3");
     expect(item).not.toHaveClass("-mx-3");
-    expect(row).not.toHaveClass("bg-[var(--color-bg-soft)]");
+    expect(row).not.toHaveClass("bg-[color-mix(in_srgb,var(--color-tonal-bg)_80%,var(--color-surface))]");
   });
 });
