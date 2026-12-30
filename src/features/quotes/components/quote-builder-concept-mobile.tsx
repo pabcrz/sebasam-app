@@ -85,7 +85,7 @@ export function MobileConceptRow({
                     ) : null}
                     <span>
                       {itemTypeLabels[item.type]}
-                      {isExpanded && model.unitPriceCents !== null && item.quantity.trim() !== "" ? (
+                      {(isExpanded || Number(item.quantity) !== 1) && model.unitPriceCents !== null && item.quantity.trim() !== "" ? (
                         <>
                           {" · "}
                           <span className="whitespace-nowrap">{`${item.quantity} × ${formatCents(model.unitPriceCents)}`}</span>

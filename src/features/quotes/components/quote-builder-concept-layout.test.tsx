@@ -278,7 +278,21 @@ describe("quote builder concept hierarchy (mobile, visual batch 3)", () => {
     expect(within(summary).getByText("Mano de obra")).toBeInTheDocument();
     expect(within(summary).getByText("Nómina")).toHaveClass("text-[var(--color-status-success-fg)]");
     expect(within(summary).getByText("$250.00")).toBeInTheDocument();
+    expect(summary).not.toHaveTextContent("1 ×");
     expect(summary.querySelector('[data-slot="chevron"], svg')).toBeInTheDocument();
+  });
+
+  it("keeps the quantity visible on a closed concept with more than one unit", async () => {
+    const user = userEvent.setup();
+    await openItemsStep(user);
+    await user.type(screen.getByLabelText("Descripción", { selector: "input" }), "Granadas");
+    await user.clear(screen.getAllByLabelText(/cantidad/i)[0]);
+    await user.type(screen.getAllByLabelText(/cantidad/i)[0], "2");
+    await user.type(screen.getByRole("spinbutton", { name: "Precio unitario" }), "250");
+    await user.click(screen.getByRole("button", { name: "Listo" }));
+
+    const summary = screen.getByTestId("concept-summary-0");
+    expect(within(summary).getByText("2 × $250.00")).toBeInTheDocument();
   });
 
   it("shows no Nómina marker for an Otro concept that is not in payroll", async () => {
