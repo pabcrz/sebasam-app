@@ -28,6 +28,16 @@ export function assertLocalPrismaUrls(environment: Environment) {
   }
 }
 
+/**
+ * Some tests write and delete real rows. They run only with ALLOW_DB_TESTS=1 and only against a
+ * local database, so a populated .env can never point them at a remote one.
+ */
+export function databaseTestUrl(environment: Environment) {
+  if (environment.ALLOW_DB_TESTS !== "1") return undefined;
+  assertLocalPrismaUrls(environment);
+  return environment.DATABASE_URL;
+}
+
 export function readBackupDestination(args: string[]) {
   let destination: string | undefined;
 

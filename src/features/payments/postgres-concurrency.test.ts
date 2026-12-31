@@ -16,7 +16,7 @@ import {
   reversePaymentCapture,
 } from "@/features/payments/domain";
 
-const databaseUrl = process.env.DATABASE_URL ?? process.env.DIRECT_URL;
+const databaseUrl = databaseTestUrl(process.env);
 
 function isSerializationError(error: unknown): boolean {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -59,6 +59,7 @@ vi.mock("@/lib/auth/session", () => ({
 }));
 
 import { requireOperationalRole, requireAdmin } from "@/lib/auth/session";
+import { databaseTestUrl } from "@/lib/database-safety";
 
 const trackedCustomerIds: string[] = [];
 const trackedActorIds: string[] = [];

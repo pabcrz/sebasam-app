@@ -2,8 +2,9 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { createPrismaClient } from "@/lib/prisma-client";
 import { allocateDailyDocumentFolio } from "./lib/daily-document-sequence";
+import { databaseTestUrl } from "@/lib/database-safety";
 
-const databaseUrl = process.env.DATABASE_URL ?? process.env.DIRECT_URL;
+const databaseUrl = databaseTestUrl(process.env);
 
 describe.skipIf(!databaseUrl)("PostgreSQL daily document sequence concurrency", { timeout: 30000 }, () => {
   const prisma = databaseUrl

@@ -10,6 +10,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     customer: { findUnique: vi.fn() },
     workOrder: { findMany: vi.fn() },
+    payableNote: { findMany: vi.fn() },
     payment: { findMany: vi.fn() },
   },
 }));
@@ -68,6 +69,45 @@ describe("getCustomerDetailedStatement", () => {
       availableCreditCents: 15000,
     });
     (prisma.payment.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+    (prisma.payableNote.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+  });
+
+  it("includes issued sale notes and their payments, although they have no work order", async () => {
+    (prisma.customer.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(mockCustomer);
+    (prisma.workOrder.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+    const paidAt = new Date("2026-08-05T18:00:00Z");
+    (prisma.payableNote.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([{
+      id: "note-1",
+      referenceNumber: "0826-009",
+      issuedAt: new Date("2026-08-02T18:00:00Z"),
+      paymentDueDate: null,
+      quote: {
+        id: "q-9", number: "COT-009", title: "Bujes", totalCents: 50000, subtotalCents: 50000,
+        discountCents: null, taxCents: null, vehicle: null, items: [], sections: [],
+      },
+      paymentApplications: [{ id: "pa-9", amountCents: 20000, createdAt: paidAt }],
+    }]);
+    (prisma.payment.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([{
+      amountCents: 20000,
+      createdAt: paidAt,
+      applications: [{ amountCents: 20000, createdAt: paidAt, reversedAt: null, workOrderId: null, payableNoteId: "note-1", workOrder: null }],
+    }]);
+
+    const result = await getCustomerDetailedStatement("cust-1", parseCustomerStatementParams({}, fakeNow), fakeNow);
+
+    expect(result?.notes).toEqual([expect.objectContaining({
+      id: "note-1", number: "0826-009", workOrderId: null, payableNoteId: "note-1",
+      totalCents: 50000, paidCents: 20000, remainingCents: 30000,
+      // Saved without a due date: same 7-day term as Balance.
+      paymentDueDate: new Date("2026-08-09T18:00:00Z"),
+      paymentState: expect.objectContaining({ label: "Vencida" }),
+    })]);
+    expect(result?.summary.overdueBalanceCents).toBe(30000);
+    expect(result?.summary.finalBalanceCents).toBe(30000);
+    expect(result?.paymentActivity).toEqual([{ type: "application", date: paidAt, amountCents: 20000, noteNumber: "0826-009" }]);
+    expect(prisma.payableNote.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { kind: "SALE", status: "ISSUED", quote: { customerId: "cust-1", deletedAt: null, status: { notIn: ["REJECTED", "CANCELLED", "ARCHIVED"] } } } }),
+    );
   });
 
   it("returns null if customer does not exist", async () => {

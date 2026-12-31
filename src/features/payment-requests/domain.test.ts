@@ -18,6 +18,7 @@ import {
   setPaymentRequestInvoicePreference,
   createPaymentSlug,
 } from "./domain";
+import { databaseTestUrl } from "@/lib/database-safety";
 
 let testCustomerId = "";
 let testFiscalProfileId = "";
@@ -147,7 +148,7 @@ function mockSlugSuffixes(...suffixes: string[]) {
   return randomInt;
 }
 
-const describeDb = process.env.DATABASE_URL ? describe : describe.skip;
+const describeDb = databaseTestUrl(process.env) ? describe : describe.skip;
 
 describeDb("payment-requests domain integration", () => {
   beforeEach(async () => {
