@@ -32,6 +32,19 @@ const tile = (label: HTMLElement) => label.parentElement!.parentElement!;
 const hrefFor = ({ month, view }: { month?: string | null; view?: ProfitViewKey }) => `/admin/balance?tab=utilidad&month=${month ?? "actual"}&view=${view ?? "same"}`;
 
 describe("ProfitView", () => {
+  it("keeps the view selector from widening the page on phones", () => {
+    render(<ProfitView snapshot={snapshot(base)} view="general" hrefFor={hrefFor} />);
+
+    // An implicit grid column grows to the selector's full width; minmax(0,1fr) lets it scroll instead.
+    expect(screen.getByTestId("profit-view")).toHaveClass("grid-cols-1");
+  });
+
+  it("does not call the collected total cash, since it adds every payment method", () => {
+    render(<ProfitView snapshot={snapshot(base)} view="general" hrefFor={hrefFor} />);
+
+    expect(screen.getByTestId("profit-notes")).toHaveTextContent("Cobrado en noviembre de 2026: $1,500.00.");
+  });
+
   it("shows in the general view how much came in, how much was spent and how much is left, split by account", () => {
     render(<ProfitView snapshot={snapshot(base)} view="general" hrefFor={hrefFor} />);
 

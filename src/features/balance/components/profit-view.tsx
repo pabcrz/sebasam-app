@@ -61,7 +61,7 @@ export function ProfitView({ snapshot, view, hrefFor, allocation, comparison }: 
   const { general, labor, parts, income } = summary;
 
   return (
-    <section aria-labelledby="profit-heading" data-testid="profit-view" className="grid gap-4">
+    <section aria-labelledby="profit-heading" data-testid="profit-view" className="grid grid-cols-1 gap-4">
       <h2 id="profit-heading" className="sr-only">Utilidad</h2>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <MonthNavigator period={period} hrefFor={(month) => hrefFor({ month })} />
@@ -170,7 +170,7 @@ export function ProfitView({ snapshot, view, hrefFor, allocation, comparison }: 
       ) : null}
 
       {view === "comparar" ? null : <div className="grid gap-1 text-xs text-[var(--color-text-muted)]" data-testid="profit-notes">
-        <p>Cobrado en efectivo en {period.label}: <span className="font-semibold tabular-nums">{formatCents(summary.cashCollectedCents)}</span>. Puede diferir de «Entró» porque una nota cuenta cuando queda totalmente liquidada, y sus abonos pueden haber llegado en otros meses.</p>
+        <p>Cobrado en {period.label.toLowerCase()}: <span className="font-semibold tabular-nums">{formatCents(summary.cashCollectedCents)}</span>. Puede diferir de «Entró» porque una nota cuenta cuando queda totalmente liquidada, y sus abonos pueden haber llegado en otros meses.</p>
         <p>Ingresos y gastos pueden caer en meses distintos (por ejemplo, una refacción comprada un mes y liquidada al siguiente). Una compra ligada a una nota cuenta en el mes en que esa nota se liquida; la que no se liga cuenta el día que se pagó.</p>
       </div>}
     </section>
